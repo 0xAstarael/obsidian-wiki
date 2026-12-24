@@ -34,6 +34,9 @@ Glob all `.md` files in the vault (excluding `_archives/`, `.obsidian/`). For ea
 - **Tags** from frontmatter
 - **Type** from frontmatter or directory inference
 - **Description** from frontmatter, or the first sentence
+- **Status** from frontmatter (if any)
+
+Leave out pages with `status: deprecated`. They are retired and are not link targets.
 
 Build a lookup table:
 

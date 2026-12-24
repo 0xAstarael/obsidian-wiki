@@ -139,7 +139,7 @@ Knowledge that's project-specific goes under `projects/<name>/`. Knowledge that'
 
 ## How It Works
 
-No scripts, no dependencies. The skills are markdown files that tell an AI agent *how* to operate on your Obsidian vault:
+The skills are markdown files that tell an AI agent *how* to operate on your Obsidian vault. The one script they call is the format checker in `scripts/okf/`, which needs `uv`. Without it the skills check pages by reading them:
 
 1. Agent reads `.env` for vault path
 2. Agent reads `.manifest.json` to know what's already been done

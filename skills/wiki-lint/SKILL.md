@@ -96,7 +96,7 @@ Every page *should* have a `description:` frontmatter field — 1–2 sentences,
 Pages whose `generated.at` time is old relative to their sources.
 
 **How to check:**
-- Compare each page's `generated.at` (or `created`, when it has none) to source file modification times
+- Compare each page's `generated.at` (or `created`, when it has none) to source file modification times. A time of exactly `00:00:00Z` stands for the whole day, so compare the dates only
 - Flag pages where sources have been modified after the page was last updated
 
 ### 5. Contradictions
@@ -117,7 +117,7 @@ Claims that conflict across pages.
 Verify `index.md` matches the actual page inventory.
 
 **How to check:**
-- Compare pages listed in `index.md` to actual files on disk
+- Compare pages listed in `index.md` to actual files on disk. A page with `status: deprecated` does not need a line.
 - Check that descriptions in `index.md` still match page content
 
 ### 7. Provenance Drift
@@ -193,7 +193,7 @@ Identify high-value synthesis opportunities the wiki is missing — concept pair
 - For each pair, count the pages that link to both:
   ```bash
   uv run <plugin root>/scripts/okf/check.py "$OBSIDIAN_VAULT_PATH" --links > /tmp/links.tsv
-  sources() { awk -F'\t' -v t="$1" '$3 == t {print $1}' /tmp/links.tsv | sort -u; }
+  sources() { awk -F'\t' -v t="$1" '$3 == t && $1 !~ /^(index|log|hot|_insights)\.md$/ {print $1}' /tmp/links.tsv | sort -u; }
   comm -12 <(sources concepts/concept-a.md) <(sources concepts/concept-b.md) | wc -l
   ```
 - Flag pairs with co-occurrence ≥ 3 that have no existing synthesis page

@@ -195,7 +195,7 @@ Where the delta report tells the user what's pending, insights mode tells them w
 
 ### What to compute
 
-**First, build the link graph.** Run `check.py VAULT --links` (see "Check before you finish" in `llm-wiki`). It prints one `source<TAB>line<TAB>target` row per link. Without a shell, grep all `.md` pages for `](/`. Leave out rows whose source is `index.md`, `log.md`, `hot.md` or `_insights.md`, count each source and target pair once, and build:
+**First, build the link graph.** Run `check.py VAULT --links` (see "Check before you finish" in `llm-wiki`). It prints one `source<TAB>line<TAB>target` row per link. Without a shell, grep all `.md` pages for `](/`. Leave out rows whose source is `index.md`, `log.md`, `hot.md` or `_insights.md`, and count each source and target pair once. Leave out paths under `frozen` in `.okf-check.toml`, because the checker does not list links written there. Leave out pages with `status: deprecated` too. Then build:
 - `incoming[page]` = count of other pages that link to this page
 - `outgoing[page]` = count of pages this page links out to
 - `tags[page]` = set of tags from frontmatter

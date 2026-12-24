@@ -1,6 +1,6 @@
 # Obsidian Wiki — Agent Context
 
-A **skill-based framework** for building and maintaining an Obsidian knowledge base. No scripts or dependencies — everything is markdown instructions that you execute directly.
+A **skill-based framework** for building and maintaining an Obsidian knowledge base. Everything is markdown instructions that you execute directly, except the format checker in `scripts/okf/`, which needs `uv`.
 
 ## Configuration
 

@@ -21,6 +21,7 @@ DOCUMENTS = [
     "SETUP.md",
     ".env.example",
     ".agent/rules/obsidian-wiki.md",
+    ".agent/workflows/obsidian-wiki.md",
     ".cursor/rules/obsidian-wiki.mdc",
     ".kiro/steering/obsidian-wiki.md",
     ".windsurf/rules/obsidian-wiki.md",

@@ -94,7 +94,7 @@ Remove all content from the category directories (`concepts/`, `entities/`, `ski
 - `.env` (if present in vault)
 - `.okf-check.toml`, and every path it lists under `frozen`. Other programs write those pages, so a re-ingest does not bring them back
 
-Reset `index.md` to the empty template from `wiki-setup`. Reset `log.md` to its `# Wiki Log` heading and today's section with just the rebuild entry. Delete `.manifest.json` (it'll be recreated during ingest).
+Reset `index.md` to the empty template from `wiki-setup`, and keep the lines of the frozen pages that stay. Reset `log.md` to its `# Wiki Log` heading and today's section with just the rebuild entry. Delete `.manifest.json` (it'll be recreated during ingest).
 
 ### Step 3: Rebuild
 
@@ -145,7 +145,7 @@ Before restoring, archive the current state (reason: `"pre-restore"`) so nothing
 ### Step 4: Restore
 
 1. Clear the live wiki (same as Mode 2, Step 2)
-2. Copy all content from the chosen archive back into the live wiki directories
+2. Copy all content from the chosen archive back into the live wiki directories, except paths under `frozen`. The live copies of those are newer
 3. Restore `index.md`, `log.md`, and `.manifest.json` from the archive
 4. Add this entry to `log.md`:
    ```
@@ -154,7 +154,7 @@ Before restoring, archive the current state (reason: `"pre-restore"`) so nothing
 
 ### Step 5: Check the Format
 
-Run the format check from `llm-wiki` ("Check before you finish"). An archive made before the format changed holds wikilinks and old keys. Convert it with `uv run <plugin root>/scripts/okf/convert.py "$OBSIDIAN_VAULT_PATH"`, then check again.
+Run the format check from `llm-wiki` ("Check before you finish"). An archive made before the format changed holds wikilinks and old keys. Before converting, make sure `.okf-check.toml` exists and lists `_raw/` and `_archives/` under `frozen`, or the converter rewrites the archives too. Then convert the vault with `uv run <plugin root>/scripts/okf/convert.py "$OBSIDIAN_VAULT_PATH"` and check again.
 
 ### Step 6: Report
 

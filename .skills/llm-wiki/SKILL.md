@@ -153,7 +153,7 @@ Chronological record tracking every operation, newest first. Each entry is parse
 - [2024-03-15T10:30:00Z] INGEST source="papers/attention.pdf" pages_updated=12 pages_created=3
 ```
 
-The file has no frontmatter. Days run newest first, and inside a day the newest entry comes first. To add an entry, put it at the top of today's section. When today has no section, create its `## YYYY-MM-DD` heading above the newest day, under `# Wiki Log`. Past entries are never changed. An entry line is `- [timestamp] VERB key=value ...`.
+The file has no frontmatter. Days run newest first, and inside a day the newest entry comes first. To add an entry, put it at the top of today's section. When today has no section, create its `## YYYY-MM-DD` heading above the newest day, under `# Wiki Log`. Past entries are never changed. Without a shell, use the date rule for `generated.at` for the timestamp and the day. If that day is not the newest, put its section in date order. An entry line is `- [timestamp] VERB key=value ...`.
 
 ### `hot.md`
 A short snapshot of recent activity. It is a working file and not a knowledge page, so it has no `type`:
@@ -226,7 +226,7 @@ Things that are unresolved or need more sources.
 
 - `type` is required and comes from the page's top folder: `concepts` Concept, `entities` Entity, `skills` Skill, `references` Reference, `synthesis` Synthesis, `projects` Project, `journal` Journal. Every page under `projects/` is a Project, whatever its subfolder. A web page saved in `misc/` is a Reference. There is no `category` key.
 - `description` replaces `summary`. It has the same purpose and the same 200-character limit.
-- `sources` is a list of mappings. Each has `resource`: a URL, a page in the vault (`/references/a.md`), or a plain description of where the fact came from. Write a file outside the vault as `"file: <path>"`, because the checker reads a bare path as a page in the vault. `title` and `accessed` are optional.
+- `sources` is a list of mappings. Each has `resource`: a URL, a page in the vault (`/references/a.md`), or a plain description of where the fact came from. Write a file outside the vault as `"file: <path>"`, because the checker reads a bare path as a page in the vault. Write a draft in `_raw/` the same way (`"file: _raw/draft.md"`), since it is deleted once promoted. `title` and `accessed` are optional.
 - `generated` says who last wrote the page's content and when. Set it when you create a page or change what it says.
   - `by` is `<agent>/<model id>`, for example `claude-code/claude-opus-5-6`. Use the model you are running as. An unattended script writes `process:<job id>`.
   - `at` is the current UTC time read from the clock (`date -u +%Y-%m-%dT%H:%M:%SZ`), never a guessed one. Without a shell, use the date of the newest source you read, as `YYYY-MM-DDT00:00:00Z`.
@@ -308,10 +308,11 @@ Skills that consume this table: `wiki-query`, `cross-linker`, `wiki-lint`, `wiki
 
 - Links between pages are standard markdown links. `[[wikilinks]]` are not links in this format and are never written.
 - The target starts at the vault root with a leading slash and includes `.md`: `[Attention mechanism](/concepts/attention-mechanism.md)`. A link relative to the page's own folder is also valid, and existing ones are left as they are.
-- The label is the target page's `title`, or other words that fit the sentence.
+- The label is the target page's `title`, or other words that fit the sentence. Leave square brackets out of a label.
 - Percent-encode a space as `%20` and parentheses as `%28` and `%29` in the target: `[Vector databases](/synthesis/Research:%20Vector%20databases.md)`.
 - A heading link adds `#` and the heading text, percent-encoded: `(/projects/my-project/my-project.md#Open%20items)`.
 - A link to a page that does not exist yet is allowed. It marks a page worth writing.
+- Do not add links to a page with `status: deprecated`. Link to the page in its `superseded_by`. A deprecated page needs no line in `index.md`.
 - Obsidian follows these links, shows them as backlinks and draws them in the graph. The vault's `.obsidian/app.json` sets `"useMarkdownLinks": true` and `"newLinkFormat": "relative"`, so links made by hand in Obsidian are also markdown.
 
 ## Check before you finish
@@ -322,9 +323,18 @@ After writing pages, run the checker when the session has a shell:
 uv run <plugin root>/scripts/okf/check.py "$OBSIDIAN_VAULT_PATH"
 ```
 
-The plugin root is two folders above this skill's base directory. Exit 0 means the vault is in format. On exit 1, fix every failure on a page you wrote and run it again. Report failures on pages you did not write and leave them. Without a shell, re-read each page you wrote against the rules above.
+The plugin root is two folders above this skill's base directory. If the script is not there, look in `$OBSIDIAN_WIKI_REPO` from `~/.obsidian-wiki/config`.
 
-The vault's `.okf-check.toml` lists folders that are frozen. Do not write into them and do not fix them. Links from other pages into them are fine.
+The checker reads `.okf-check.toml` in the vault root. If the vault has none, create it first with these lines. Without them the checker fails `hot.md` and every archived page:
+
+```toml
+frozen = ["_raw/", "_archives/"]
+no_type = ["hot.md"]
+```
+
+Exit 0 means the vault is in format. On exit 1, fix every failure on a page you wrote and run it again. Report failures on pages you did not write and leave them. Without a shell or the script, re-read each page you wrote against the rules above.
+
+The `frozen` list in `.okf-check.toml` names paths that are left alone. Do not write into them and do not fix them. Two steps are exceptions: `wiki-rebuild` writes archives to `_archives/`, and `wiki-ingest` deletes a draft it promoted from `_raw/`. Links from other pages into them are fine.
 
 The same script answers questions about the link graph:
 
