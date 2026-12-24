@@ -6,12 +6,12 @@ description: >
   Use this skill when the user says "create a dashboard", "vault dashboard", "show all X as a table",
   "dynamic view", "query my vault", "build a content index", "show me all concepts/entities/projects",
   or wants a structured, auto-updating view of their wiki content.
-  Requires Obsidian 1.8+ (Bases is a core plugin, no external install needed).
+  Requires Obsidian 1.10+ (Bases is a core plugin, no external install needed).
 ---
 
 # Wiki Dashboard — Dynamic Vault Views
 
-You are creating a `.base` file — an Obsidian Bases definition that turns vault frontmatter into a live, queryable view. The `.base` format is native to Obsidian 1.8+ and requires no plugins.
+You are creating a `.base` file — an Obsidian Bases definition that turns vault frontmatter into a live, queryable view. The `.base` format is native to Obsidian and requires no plugins.
 
 ## Before You Start
 
@@ -26,7 +26,7 @@ You are creating a `.base` file — an Obsidian Bases definition that turns vaul
 - **Which properties to show** — any frontmatter field becomes a column
 - **What view type** — `table`, `cards`, or `list`
 - **Sort and group** — by any property
-- **Computed columns** — formulas using `file.*` helpers and arithmetic
+- **Computed columns** — formulas over properties, with date arithmetic
 
 Embed a `.base` into any note with `![My base](/_meta/my-base.base)`.
 
@@ -41,94 +41,132 @@ Determine:
 
 ## Step 2: Generate the `.base` File
 
-The `.base` format is YAML. Here are the patterns you'll use.
+The `.base` format is YAML. These keys are the ones you need:
 
-The `type` property holds `Concept`, `Entity`, `Skill`, `Reference`, `Synthesis`, `Project` or `Journal`. For recency use the built-in `file.mtime`. Pages have no flat date property for their last change, since `generated` is a mapping.
+| Key | What it holds |
+|---|---|
+| `filters` | Which files appear. A single expression, or one `and`, `or` or `not` key holding a list. These can nest |
+| `formulas` | Computed values, each a name and an expression. Refer to one as `formula.<name>` |
+| `properties` | Per-property settings. `displayName` sets the column header |
+| `views` | A list of views. Each has `type`, `name`, `order` (the columns), and optionally `sort`, `groupBy`, `limit` and its own `filters` |
 
-### Basic table — all pages of one type
+There is no top-level `columns`, `sort` or `view` key. Obsidian ignores all three without an error, and the dashboard opens with only file names.
+
+A base lists every file in the vault, images and `.base` files included, unless a filter narrows it. Filter on `type`, or add `file.ext == "md"`. Quote each expression in single quotes so that YAML reads it as one string.
+
+The `type` property holds `Concept`, `Entity`, `Skill`, `Reference`, `Synthesis`, `Project` or `Journal`. For recency use the built-in `file.mtime`. A bulk rewrite or a fresh clone resets it. `generated.at` reads when a page's content was last written, but not every page has it.
+
+### Basic table: all pages of one type
 ```yaml
 filters:
   and:
-    - type == "Concept"
-columns:
-  - property: file.name
-    title: Page
-  - property: tags
-    title: Tags
-  - property: description
-    title: Description
-  - property: file.mtime
-    title: Changed
-sort:
-  - property: file.mtime
-    direction: desc
-view: table
+    - 'type == "Concept"'
+properties:
+  file.name:
+    displayName: Page
+  file.mtime:
+    displayName: Changed
+views:
+  - type: table
+    name: Concepts
+    order:
+      - file.name
+      - tags
+      - description
+      - file.mtime
+    sort:
+      - property: file.mtime
+        direction: DESC
 ```
 
 ### Filtered by tag
 ```yaml
 filters:
-  - type: tag
-    tag: "#machine-learning"
-columns:
-  - property: file.name
-    title: Page
-  - property: type
-    title: Type
-  - property: description
-    title: Description
-  - property: created
-    title: Created
-sort:
-  - property: created
-    direction: desc
-view: table
+  and:
+    - 'file.hasTag("machine-learning")'
+views:
+  - type: table
+    name: Tagged pages
+    order:
+      - file.name
+      - type
+      - description
+      - created
+    sort:
+      - property: created
+        direction: DESC
 ```
 
-### Multi-filter (folder AND tag)
+Write the tag without `#`. `file.hasTag` also matches nested tags, such as `machine-learning/vision`.
+
+### Folder and tag, as cards
 ```yaml
 filters:
-  operator: and
-  conditions:
-    - type: folder
-      folder: projects
-    - type: tag
-      tag: "#active"
-columns:
-  - property: file.name
-    title: Project
-  - property: description
-    title: Description
-  - property: file.mtime
-    title: Last Changed
-view: cards
+  and:
+    - 'file.inFolder("projects")'
+    - 'file.hasTag("active")'
+views:
+  - type: cards
+    name: Active projects
+    order:
+      - file.name
+      - description
+      - file.mtime
 ```
 
-### Computed column (days since last change)
+### Grouped: every page, by type
 ```yaml
-columns:
-  - property: file.name
-    title: Page
-  - property: file.mtime
-    title: Changed
-  - formula: "floor((now() - file.mtime) / 86400000)"
-    title: Days Stale
-    type: number
-sort:
-  - formula: "floor((now() - file.mtime) / 86400000)"
-    direction: desc
-view: table
+filters:
+  and:
+    - 'file.ext == "md"'
+    - 'file.hasProperty("type")'
+views:
+  - type: table
+    name: Content index
+    groupBy:
+      property: type
+      direction: ASC
+    order:
+      - file.name
+      - description
+      - file.mtime
+    sort:
+      - property: file.mtime
+        direction: DESC
 ```
 
-### Filter operators and functions available
-- `file.hasTag("tag")` — boolean, true if page has tag
-- `file.inFolder("path")` — boolean, true if page is in folder
-- `file.name` — the note's filename (without extension)
-- `file.path` — full vault-relative path
-- `file.mtime` — when the file last changed on disk
-- `now()` — current timestamp in ms
-- Arithmetic: `+`, `-`, `*`, `/`, `floor()`, `ceil()`
-- Comparison: `==`, `!=`, `>`, `<`, `>=`, `<=`
+### Computed column: pages unchanged for over 30 days
+```yaml
+filters:
+  and:
+    - 'file.ext == "md"'
+    - 'file.hasProperty("type")'
+    - '(today() - file.mtime.date()).days > 30'
+formulas:
+  days_stale: '(today() - file.mtime.date()).days.round()'
+properties:
+  formula.days_stale:
+    displayName: Days stale
+views:
+  - type: table
+    name: Stale pages
+    order:
+      - file.name
+      - type
+      - file.mtime
+      - formula.days_stale
+    sort:
+      - property: formula.days_stale
+        direction: DESC
+```
+
+### Properties and functions
+- `file.name`, `file.path`, `file.folder`, `file.ext`, `file.mtime`, `file.ctime`, `file.tags`, `file.links`
+- A frontmatter property by its own name: `type`, `description`, `created`
+- `file.hasTag("tag")`, `file.inFolder("path")`, `file.hasProperty("name")`
+- `today()`, `now()`, `date("2026-01-31")`. Subtracting two dates gives a duration, not a number: read `.days` from it before you compare or round
+- Operators: `+ - * / %`, `== != > < >= <=`, `&& || !`
+- Numbers have `.round()`, `.floor()` and `.ceil()` as methods: `x.floor()`, not `floor(x)`
 
 ## Step 3: Write the File
 
@@ -174,13 +212,13 @@ Tell the user about these if they're not sure what to ask for:
 | **Ingestion log** | Pages sorted by `created` date — see what was added recently |
 | **Stale content** | Pages not changed in 30+ days — maintenance view |
 | **Project overview** | All project pages with last-sync date |
-| **Tag cloud** | Pages grouped by tag — see coverage across topics |
+| **Tag cloud** | Pages with their tags — see coverage across topics. Grouping by `tags` groups by each page's whole tag list, not by single tags |
 | **Research tracker** | All synthesis pages tagged `research` — shows research history |
 
 ## Quality Checklist
 
-- [ ] `.base` YAML is valid and uses correct field names
+- [ ] `.base` YAML is valid, and columns, sorting and view type sit inside `views`
 - [ ] Filter matches the user's intent
 - [ ] File written to `_meta/` with a descriptive slug
 - [ ] `log.md` updated
-- [ ] User told how to embed it (`![Title](/_meta/<name>.base)`) and what Obsidian version is required (1.8+)
+- [ ] User told how to embed it (`![Title](/_meta/<name>.base)`) and what Obsidian version is required (1.10+)
