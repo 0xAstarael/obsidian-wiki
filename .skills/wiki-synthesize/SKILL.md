@@ -14,36 +14,36 @@ You are scanning the wiki for concepts that co-occur across many pages but have 
 
 ## Before You Start
 
-1. Read `~/.obsidian-wiki/config` (preferred) or `.env` (fallback) to get `OBSIDIAN_VAULT_PATH` and `OBSIDIAN_LINK_FORMAT` (default: `wikilink`).
+1. Read `~/.obsidian-wiki/config` (preferred) or `.env` (fallback) to get `OBSIDIAN_VAULT_PATH`.
 2. Read `index.md` to get the full page inventory.
 3. Read `hot.md` if it exists — it surfaces recent activity and active threads that may already point to synthesis opportunities.
 4. Read `_meta/taxonomy.md` to understand the tag vocabulary.
 
-When writing internal links in synthesis pages, apply the link format from `llm-wiki/SKILL.md` (Link Format section) using the `OBSIDIAN_LINK_FORMAT` value.
+Read `llm-wiki/SKILL.md` before you write a page. Its Page Template, Links and Special Files sections define the format of everything this skill writes.
 
 ## Step 1: Build the Co-occurrence Map
 
 Scan every non-special page in the vault (skip `index.md`, `log.md`, `hot.md`, `_insights.md`, `_meta/*`, `_archives/*`, `_raw/*`).
 
 For each page, collect:
-- All `[[wikilinks]]` it contains (outgoing links)
+- Its outgoing links to other pages
 - Its `tags` frontmatter
-- Its `category` frontmatter
+- Its `type` frontmatter
 
 Build a co-occurrence matrix: for every pair of concept/entity pages (A, B), count how many other pages link to **both** A and B. This is their co-occurrence score.
 
-You don't need to be exhaustive — aim for the top 20-30 pairs by co-occurrence score. Use Grep to find backlinks efficiently:
+You don't need to be exhaustive — aim for the top 20-30 pairs by co-occurrence score. The checker prints the whole link graph, one `source<TAB>line<TAB>target` row per link (see "Check before you finish" in `llm-wiki` for the plugin root):
 
 ```bash
-grep -rl "\[\[ConceptA\]\]" "$OBSIDIAN_VAULT_PATH" --include="*.md"
+uv run <plugin root>/scripts/okf/check.py "$OBSIDIAN_VAULT_PATH" --links
 ```
 
-Run this for your top candidate concepts and intersect the result sets.
+To find the pages that link to both concepts, intersect the sources of the rows for each target. Ignore rows whose source is a special file. Without a shell, Grep the vault for `(/concepts/concept-a.md` instead.
 
 ## Step 2: Filter Out Already-Synthesized Pairs
 
 Check the `synthesis/` directory for existing pages. For each existing synthesis page:
-- Read its `sources` frontmatter or its body for `[[wikilinks]]`
+- Read its `sources` frontmatter or its body for links to concept pages
 - Mark those concept pairs as already covered
 
 Remove covered pairs from your candidate list.
@@ -70,13 +70,14 @@ For each top candidate, create a page in `synthesis/` using this template:
 
 ```markdown
 ---
+type: Synthesis
 title: <Concept A> × <Concept B>
-category: synthesis
+description: "Cross-cutting synthesis of how <A> and <B> interact, with implications for <domain>."
 tags: [<shared tags>, <domain tags>]
-sources: [<all pages that link to both>]
-created: TIMESTAMP
-updated: TIMESTAMP
-summary: "Cross-cutting synthesis of how <A> and <B> interact, with implications for <domain>."
+sources:
+  - resource: /<path of a page that links to both>.md
+created: YYYY-MM-DD
+generated: { by: "<agent>/<model id>", at: "TIMESTAMP" }
 provenance:
   extracted: 0.2
   inferred: 0.7
@@ -107,9 +108,9 @@ provenance:
 
 ## Related
 
-- [[<Concept A>]]
-- [[<Concept B>]]
-- [[<other related pages>]]
+- [<Concept A>](/concepts/<concept-a>.md)
+- [<Concept B>](/concepts/<concept-b>.md)
+- [<other related page>](/<folder>/<page>.md)
 ```
 
 **Synthesis pages are mostly `^[inferred]`.** You are drawing connections across sources — that's synthesis by definition. Apply `^[inferred]` to cross-cutting conclusions and `^[ambiguous]` where sources disagree.
@@ -121,7 +122,7 @@ provenance:
 For each synthesis page you created, add a link to it from the two (or more) concept pages it synthesizes. In the concept page, add to its `## Related` section:
 
 ```markdown
-- [[Concept A × Concept B]] — synthesis
+- [Concept A × Concept B](/synthesis/concept-a-concept-b.md): synthesis
 ```
 
 If the concept page has no `## Related` section, add one at the bottom.
@@ -133,16 +134,16 @@ After creating pages for the top 5, list the next 10 candidates in your output �
 Format:
 ```
 Skipped (consider next time):
-- [[Caching]] × [[Consistency]] — co-occurs in 4 pages, cross-domain
-- [[Testing]] × [[Observability]] — co-occurs in 3 pages, shares tags
+- Caching × Consistency — co-occurs in 4 pages, cross-domain
+- Testing × Observability — co-occurs in 3 pages, shares tags
 ...
 ```
 
 ## Step 7: Update Special Files
 
-**`index.md`** — Add entries for all new synthesis pages.
+**`index.md`** — Add a `* [Title](/synthesis/page.md) - text` line for each new synthesis page.
 
-**`log.md`** — Append:
+**`log.md`** — Add this entry at the top of today's section, as `llm-wiki` describes:
 ```
 - [TIMESTAMP] WIKI_SYNTHESIZE pages_scanned=N synthesis_created=M candidates_skipped=K
 ```
@@ -151,12 +152,13 @@ Skipped (consider next time):
 
 ## Quality Checklist
 
-- [ ] Every synthesis page has a `summary:` field (≤200 chars)
+- [ ] Every synthesis page has a `description:` field (≤200 chars)
 - [ ] Every synthesis page links back to its source concepts
 - [ ] Source concept pages link forward to the synthesis page
 - [ ] No synthesis page just restates what's already on the source pages — it must add a cross-cutting insight
 - [ ] `index.md` and `log.md` updated
 - [ ] `hot.md` updated
+- [ ] Run the format check from `llm-wiki` ("Check before you finish") and fix any failure on a page you wrote.
 
 ## Tips
 

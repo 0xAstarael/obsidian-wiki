@@ -6,6 +6,8 @@ from pathlib import Path
 
 import pytest
 
+from check import check_vault
+
 ROOT = Path(__file__).parents[2]
 WIKILINK = re.compile(r"\[\[[^\s\]]")  # `[[page`, not bash's `[[ -n`
 OLD_KEY = re.compile(r"^(category|summary|updated):", re.M)
@@ -82,3 +84,42 @@ def test_every_writer_points_at_the_definition(skill):
     text = (ROOT / "skills" / skill / "SKILL.md").read_text()
     assert "llm-wiki" in text
     assert "Check before you finish" in text
+
+
+def templates(skill):
+    """The frontmatter templates and special files a skill shows, found by a line each one holds."""
+    blocks = re.findall(r"```[^\n]*\n(.*?)```", (ROOT / "skills" / skill / "SKILL.md").read_text(), re.S)
+    return lambda marker: next(b for b in blocks if marker in b)
+
+
+def test_the_format_definition_passes_its_own_checker(vault):
+    find = templates("llm-wiki")
+    result = check_vault(vault({
+        "concepts/page-title.md": find("title: Page Title"),
+        "projects/my-project/my-project.md": find("title: My Project"),
+        "index.md": find("title: Wiki Index"),
+        "log.md": find("# Wiki Log"),
+        "hot.md": find("title: Hot Cache"),
+        ".okf-check.toml": 'no_type = ["hot.md"]\n',
+    }))
+    assert result.failures == []
+
+
+def test_a_new_vault_passes_the_checker(vault):
+    find = templates("wiki-setup")
+    fill = lambda text: text.replace("YYYY-MM-DD", "2024-03-15").replace("TIMESTAMP", "2024-03-15T10:30:00Z")
+    result = check_vault(vault({
+        "index.md": fill(find("title: Wiki Index")),
+        "log.md": fill(find("# Wiki Log")),
+        "hot.md": fill(find("title: Hot Cache")),
+        ".okf-check.toml": find("frozen ="),
+    }))
+    assert result.failures == []
+
+
+def test_the_insights_page_passes_the_checker(vault):
+    page = templates("wiki-status")("title: Wiki Insights")
+    page = page.replace("YYYY-MM-DD", "2024-03-15").replace("TIMESTAMP", "2024-03-15T10:30:00Z")
+    index = templates("llm-wiki")("title: Wiki Index")
+    result = check_vault(vault({"index.md": index, "_insights.md": page.replace("<agent>/<model id>", "claude-code/x")}))
+    assert result.failures == []

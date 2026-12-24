@@ -14,11 +14,11 @@ You are preserving knowledge from the current conversation as a permanent wiki n
 
 ## Before You Start
 
-1. Read `~/.obsidian-wiki/config` (preferred) or `.env` (fallback) to get `OBSIDIAN_VAULT_PATH` and `OBSIDIAN_LINK_FORMAT` (default: `wikilink`)
+1. Read `~/.obsidian-wiki/config` (preferred) or `.env` (fallback) to get `OBSIDIAN_VAULT_PATH`
 2. Read `$OBSIDIAN_VAULT_PATH/index.md` to understand existing wiki content (avoid duplicates)
 3. Read `$OBSIDIAN_VAULT_PATH/hot.md` if it exists — it gives context on recent activity
 
-When writing internal links in Step 5, apply the link format from `llm-wiki/SKILL.md` (Link Format section) using the `OBSIDIAN_LINK_FORMAT` value.
+Read `llm-wiki/SKILL.md` before you write a page. Its Page Template, Links and Special Files sections define the format of everything this skill writes.
 
 ## Step 1: Identify What's Worth Preserving
 
@@ -80,16 +80,16 @@ Create the file at the target path with required frontmatter:
 
 ```yaml
 ---
+type: <Synthesis|Concept|Reference|Journal|Skill, or Project under projects/>
 title: >-
   <Title>
-category: <synthesis|concepts|references|journal|skills>
+description: >-
+  <1-2 sentences, ≤200 chars, answering "what knowledge does this page hold?">
 tags: [<2-5 domain tags from taxonomy>]
 sources:
-  - conversation:<ISO-date>
-created: <ISO-8601 timestamp>
-updated: <ISO-8601 timestamp>
-summary: >-
-  <1-2 sentences, ≤200 chars, answering "what knowledge does this page hold?">
+  - resource: "conversation: <ISO-date> <topic>"
+created: YYYY-MM-DD
+generated: { by: "<agent>/<model id>", at: "TIMESTAMP" }
 provenance:
   extracted: 0.X
   inferred: 0.X
@@ -116,7 +116,7 @@ Body structure by type:
 <What follows from this — what to watch for, next steps, trade-offs>
 
 ## Related
-<[[wikilinks]] to connected pages>
+<links to connected pages, as [Page title](/folder/page.md)>
 ```
 
 **concept:**
@@ -135,7 +135,7 @@ Body structure by type:
 <Applicability, conditions, trade-offs>
 
 ## Related
-<[[wikilinks]]>
+<links to connected pages>
 ```
 
 **source:**
@@ -154,7 +154,7 @@ Body structure by type:
 <What it raises but doesn't answer — omit if none>
 
 ## Related
-<[[wikilinks]]>
+<links to connected pages>
 ```
 
 **session:**
@@ -176,16 +176,16 @@ Body structure by type:
 <What remains unresolved>
 
 ## Related
-<[[wikilinks]]>
+<links to connected pages>
 ```
 
 Every note must link to at least 2 existing wiki pages. Search `index.md` before writing. If fewer than 2 related pages exist, create minimal stubs for the most important concepts referenced.
 
 ## Step 6: Update Tracking Files
 
-**`index.md`** — Add the new page under its category section.
+**`index.md`** — Add a `* [Title](/folder/page.md) - text` line for the new page under its section.
 
-**`log.md`** — Append:
+**`log.md`** — Add this entry at the top of today's section, as `llm-wiki` describes:
 ```
 - [TIMESTAMP] CAPTURE type=<type> page="<path>" title="<title>"
 ```
@@ -205,7 +205,8 @@ Type: synthesis
 
 - [ ] Content rewritten as declarative knowledge (not a chat transcript)
 - [ ] Type classified correctly; target path is in the right folder
-- [ ] Frontmatter complete with title, category, tags, sources, summary, provenance
-- [ ] At least 2 wikilinks to existing pages
+- [ ] Frontmatter complete with type, title, description, tags, sources, created, generated, provenance
+- [ ] At least 2 links to existing pages
 - [ ] `index.md`, `log.md`, and `hot.md` updated
+- [ ] Run the format check from `llm-wiki` ("Check before you finish") and fix any failure on a page you wrote.
 - [ ] Confirmed save path to user

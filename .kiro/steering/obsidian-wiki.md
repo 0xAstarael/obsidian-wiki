@@ -36,7 +36,7 @@ This project is a **skill-based framework** for building and maintaining an Obsi
 
 - **Compile, don't retrieve** — update existing pages, don't append or duplicate.
 - **Track everything** — update `.manifest.json`, `index.md`, and `log.md` after every operation.
-- **Connect with `[[wikilinks]]`** — every page should link to related pages.
-- **Frontmatter required** — every page needs `title`, `category`, `tags`, `sources`, `created`, `updated`.
+- **Connect with markdown links** that start at the vault root, such as `[Page](/concepts/page.md)`. Every page should link to related pages.
+- **Frontmatter required**: a `type`, plus `title`, `description`, `tags`, `sources`, `created` and `generated`. The format is Open Knowledge Format v0.3, and the `llm-wiki` skill defines it.
 
 For full context, read `AGENTS.md` at the repo root.

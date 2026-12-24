@@ -20,6 +20,8 @@ This skill can be invoked directly or via the `wiki-history-ingest` router (`/wi
 2. Read `.manifest.json` at the vault root to check what has already been ingested
 3. Read `index.md` at the vault root to understand what the wiki already contains
 
+Read `llm-wiki/SKILL.md` before you write a page. Its Page Template, Links and Special Files sections define the format of everything this skill writes.
+
 ## Ingest Modes
 
 ### Append Mode (default)
@@ -149,7 +151,9 @@ For each impacted project, create/update `projects/<name>/<name>.md` (project na
 
 - Distill knowledge, not chronology
 - Avoid "on date X we discussed..." unless date context is essential
-- Add `summary:` frontmatter on each new/updated page (1-2 sentences, <= 200 chars)
+- Add `description:` frontmatter on each new/updated page (1-2 sentences, <= 200 chars)
+- Name the source in the `sources` list: `- resource: "codex-session: <session id> (<date>) <topic>"`
+- When you change what a page says, set `generated` as `llm-wiki` describes
 - Add provenance markers:
   - `^[extracted]` when directly grounded in explicit session content
   - `^[inferred]` when synthesizing patterns across events/sessions
@@ -185,13 +189,19 @@ Add/update a top-level project/session summary block:
 
 ### Update special files
 
-Update `index.md` and `log.md`:
+Update `index.md` with a `* [Title](/folder/page.md) - text` line for each new page in its section.
+
+In `log.md`, add this entry at the top of today's section, as `llm-wiki` describes:
 
 ```
 - [TIMESTAMP] CODEX_HISTORY_INGEST sessions=N pages_updated=X pages_created=Y mode=append|full
 ```
 
 **`hot.md`** — Read `$OBSIDIAN_VAULT_PATH/hot.md` (create from the template in `wiki-ingest` if missing). Update **Recent Activity** with a one-line summary — e.g. "Ingested 12 Codex sessions; surfaced recurring patterns in CLI tooling and shell scripting." Keep the last 3 operations. Update `updated` timestamp.
+
+## Step 7: Check the Format
+
+Run the format check from `llm-wiki` ("Check before you finish") and fix any failure on a page you wrote.
 
 ## Privacy and Compliance
 

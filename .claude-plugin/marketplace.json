@@ -10,7 +10,7 @@
       "name": "obsidian-wiki",
       "source": "./",
       "description": "LLM Wiki skills for Obsidian — ingest, synthesis, maintenance",
-      "version": "0.1.0"
+      "version": "0.2.0"
     }
   ]
 }

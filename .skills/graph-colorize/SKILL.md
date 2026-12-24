@@ -3,10 +3,10 @@ name: graph-colorize
 description: >
   Color-code the Obsidian graph view by rewriting `.obsidian/graph.json` colorGroups.
   Use this skill when the user says "color my graph", "color code obsidian", "colorize
-  the graph", "color the graph by tag", "color by category", "highlight visibility
+  the graph", "color the graph by tag", "color by category", "color by type", "highlight visibility
   in graph", "make the graph colorful", "distinguish tags in graph", or wants nodes
   in Obsidian's graph view tinted by tag, folder, or visibility. Generates a
-  `colorGroups` array from the vault's actual tags/categories and merges it into the
+  `colorGroups` array from the vault's actual tags, folders or page types and merges it into the
   existing graph.json without clobbering other graph settings. Always backs up first.
 ---
 
@@ -30,6 +30,7 @@ Infer the mode from the user's phrasing. If ambiguous, default to **by-tag**.
 |---|---|
 | "color by tag", "color my graph", "make it colorful" (default) | `by-tag` |
 | "color by folder", "color by category", "color by directory" | `by-category` |
+| "color by type", "color by page type" | `by-type` |
 | "highlight visibility", "show internal/pii in graph", "visibility colors" | `by-visibility` |
 | User provides explicit mapping (`tag:#foo = red`, or JSON blob) | `custom` |
 | "combine tag and visibility" / "both" | `combined` (visibility first, then tag) |
@@ -83,6 +84,16 @@ Emit one entry per folder that exists AND contains at least one `.md` file. Each
 ```json
 {"query": "path:\"<folder>\"", "color": {"a": 1, "rgb": <int>}}
 ```
+
+### Mode: `by-type`
+
+Color by the `type` property in each page's frontmatter. Use the same colors as `by-category`, in this order: `Concept`, `Entity`, `Skill`, `Reference`, `Synthesis`, `Project`, `Journal`. Emit one entry per type that at least one page has:
+
+```json
+{"query": "[type:Concept]", "color": {"a": 1, "rgb": 5142951}}
+```
+
+This differs from `by-category` for a page such as `projects/<name>/concepts/x.md`. Its type is `Project`.
 
 ### Mode: `by-visibility`
 
@@ -157,7 +168,7 @@ If Obsidian is currently open, close it first OR reload immediately — Obsidian
 overwrites graph.json on close and can erase these changes.
 ```
 
-Append to `$VAULT_PATH/log.md`:
+Add this entry at the top of today's section in `log.md`, as `llm-wiki` describes:
 
 ```
 - [TIMESTAMP] GRAPH_COLORIZE mode=<mode> groups=<N> backup=graph.json.backup-<stamp>

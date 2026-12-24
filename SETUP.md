@@ -41,7 +41,7 @@ The agent reads the skills from `.skills/`, reads `.env` for your vault path, an
 
 ### 3. Open in Obsidian
 
-Open your vault directory in Obsidian (File → Open Vault). The wiki pages, wikilinks, and graph view all work natively.
+Open your vault directory in Obsidian (File → Open Vault). The wiki pages, links, and graph view all work natively.
 
 ## What Can It Ingest?
 
@@ -106,7 +106,7 @@ $OBSIDIAN_VAULT_PATH/
 └── .manifest.json      # Ingest tracking ledger
 ```
 
-Knowledge that's project-specific goes under `projects/<name>/`. Knowledge that's general goes in the global category directories. Both are cross-referenced with `[[wikilinks]]`.
+Knowledge that's project-specific goes under `projects/<name>/`. Knowledge that's general goes in the global category directories. Both are cross-referenced with markdown links.
 
 ## Optional Config
 
@@ -146,7 +146,7 @@ No scripts, no dependencies. The skills are markdown files that tell an AI agent
 3. Agent reads the relevant skill for instructions
 4. Agent uses its built-in tools (read, write, search) to do the work
 5. Agent updates `.manifest.json` to track what it did
-6. Output is standard Obsidian-compatible markdown with frontmatter and `[[wikilinks]]`
+6. Output is standard Obsidian-compatible markdown in Open Knowledge Format v0.3, with frontmatter and markdown links
 
 **The wiki is the artifact. The agent is the maintainer. Obsidian is the viewer.**
 

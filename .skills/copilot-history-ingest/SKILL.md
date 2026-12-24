@@ -23,6 +23,8 @@ This skill can be invoked directly or via the `wiki-history-ingest` router (`/wi
 2. Read `.manifest.json` at the vault root to check what's already been ingested
 3. Read `index.md` at the vault root to know what the wiki already contains
 
+Read `llm-wiki/SKILL.md` before you write a page. Its Page Template, Links and Special Files sections define the format of everything this skill writes.
+
 ## Ingest Modes
 
 ### Append Mode (default)
@@ -269,7 +271,9 @@ For each project with content, create or update the project overview page at `pr
 
 **Important:** Distill the _knowledge_, not the conversation. Don't write "In a session on March 15, the user asked about X." Write the knowledge itself, with the session as a source attribution.
 
-**Write a `summary:` frontmatter field** on every new/updated page — 1–2 sentences, ≤200 chars, answering "what is this page about?" for a reader who hasn't opened it. `wiki-query`'s cheap retrieval path reads this field to avoid opening page bodies.
+**Write a `description:` frontmatter field** on every new/updated page — 1–2 sentences, ≤200 chars, answering "what is this page about?" for a reader who hasn't opened it. `wiki-query`'s cheap retrieval path reads this field to avoid opening page bodies.
+
+**Name the session as the source** in the `sources` list: `- resource: "copilot-session: <session id> (<date>) <topic>"`. When you change what a page says, set `generated` as `llm-wiki` describes.
 
 **Mark provenance** per the convention in `llm-wiki` (Provenance Markers section):
 
@@ -311,13 +315,19 @@ Also update the `projects` section of the manifest:
 
 ### Create journal entry + update special files
 
-Update `index.md` and `log.md` per the standard process:
+Update `index.md` with a `* [Title](/folder/page.md) - text` line for each new page in its section.
+
+In `log.md`, add this entry at the top of today's section, as `llm-wiki` describes:
 
 ```
 - [TIMESTAMP] COPILOT_HISTORY_INGEST projects=N sessions=M checkpoints=C pages_updated=X pages_created=Y mode=append|full
 ```
 
 **`hot.md`** — Read `$OBSIDIAN_VAULT_PATH/hot.md` (create from the template in `wiki-ingest` if missing). Update **Recent Activity** with a one-line summary — e.g. "Ingested 5 Copilot sessions across 2 projects; surfaced patterns in API design and testing strategy." Keep the last 3 operations. Update **Active Threads** if any ongoing project is now better understood. Update `updated` timestamp.
+
+## Step 7: Check the Format
+
+Run the format check from `llm-wiki` ("Check before you finish") and fix any failure on a page you wrote.
 
 ## Privacy
 

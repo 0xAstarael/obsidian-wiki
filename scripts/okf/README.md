@@ -14,6 +14,18 @@ uv run scripts/okf/check.py VAULT --links                 # source<TAB>line<TAB>
 uv run scripts/okf/check.py VAULT --links-to concepts/a.md
 ```
 
+## For skills
+
+The `llm-wiki` skill defines the format and names three commands for the other skills. A skill finds this folder at `<plugin root>/scripts/okf/`.
+
+```bash
+uv run <plugin root>/scripts/okf/check.py "$OBSIDIAN_VAULT_PATH"                          # after writing pages
+uv run <plugin root>/scripts/okf/check.py "$OBSIDIAN_VAULT_PATH" --links                  # the link graph
+uv run <plugin root>/scripts/okf/check.py "$OBSIDIAN_VAULT_PATH" --links-to concepts/a.md # backlinks of one page
+```
+
+A `sources` entry that is a file outside the vault is written `"file: <path>"`. The validator reads a bare path as a page in the vault and reports `V-W116` when it is not there.
+
 ## The converter
 
 - **Frontmatter:** `category` becomes `type`, taken from the top folder. `summary` becomes `description`. Each string in `sources` becomes `- resource: ...`. `updated` becomes `generated`, or `created` supplies the date when there is no `updated`. A `status` that OKF does not know becomes `stage`. A note or comment after the date in `updated` stays as a YAML comment.

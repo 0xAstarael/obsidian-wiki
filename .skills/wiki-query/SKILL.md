@@ -6,7 +6,7 @@ description: >
   "find everything related to Y", or wants synthesized answers with citations from their wiki pages.
   Also use when the user wants to explore connections between topics in their wiki. Works from any project.
   Includes an index-only fast mode triggered by "quick answer", "just scan", "don't read the pages",
-  "fast lookup" — returns answers from page summaries and frontmatter without reading page bodies.
+  "fast lookup" — returns answers from page descriptions and frontmatter without reading page bodies.
 ---
 
 # Wiki Query — Knowledge Retrieval
@@ -54,15 +54,16 @@ Also decide the **mode**:
 
 Build a candidate set *without opening any page bodies*:
 
-- You've already read `index.md` above — use it as the first filter. It lists every page with a one-line description and tags.
-- Use `Grep` to scan page **frontmatter only** for title, tag, alias, and summary matches. A pattern like `^(title|tags|aliases|summary):` scoped to vault `.md` files is far cheaper than content grep.
+- You've already read `index.md` above — use it as the first filter. It lists every page as `* [Title](/folder/page.md) - text`, with a one-line description and tags.
+- Use `Grep` to scan page **frontmatter only** for title, tag, alias, and description matches. A pattern like `^(title|tags|aliases|description|status|superseded_by):` scoped to vault `.md` files is far cheaper than content grep.
 - Collect the top 5–10 candidate page paths ranked by:
   1. Exact title or alias match
   2. Tag match
-  3. Summary field contains the query term
+  3. Description field contains the query term
   4. `index.md` entry contains the query term
+- **A page with `status: deprecated` is not current.** Answer from the page in its `superseded_by` and say so. This holds in every step and mode.
 
-If you're in **index-only mode**, stop here. Answer from `summary:` fields, titles, and `index.md` descriptions only. Label the answer clearly: **"(index-only answer — page bodies not read; facts below are from page summaries and may miss nuance)"**. Then skip to Step 5.
+If you're in **index-only mode**, stop here. Answer from `description:` fields, titles, and `index.md` descriptions only. Label the answer clearly: **"(index-only answer — page bodies not read; facts below are from page descriptions and may miss nuance)"**. Then skip to Step 5.
 
 ### Step 2b: QMD Semantic Pass (optional — requires `QMD_WIKI_COLLECTION` in `.env`)
 
@@ -102,22 +103,22 @@ For each of the top candidates, pull the relevant section *without reading the w
 Only when Steps 2 and 3 don't answer the question:
 
 - `Read` the top **3** candidates in full.
-- Follow at most one hop of `[[wikilinks]]` from those pages if the answer requires cross-references.
+- Follow at most one hop of links from those pages if the answer requires cross-references.
 - Check "Open Questions" sections for known gaps.
 - If you're still short, **then** fall back to a broad content grep across the vault. Tell the user you escalated — this is the expensive path and they should know.
 
 ### Step 5: Synthesize an Answer
 
 Compose your answer from wiki content:
-- Cite specific wiki pages using `[[page-name]]` notation
-- Note which step the answer came from ("found in summary" vs "grepped section" vs "full page read") — helps the user understand confidence
+- Cite specific wiki pages as markdown links: `[Page title](/folder/page.md)`
+- Note which step the answer came from ("found in description" vs "grepped section" vs "full page read") — helps the user understand confidence
 - If the wiki has contradictions, present both sides
 - If the wiki doesn't cover something, say so explicitly
 - Suggest which sources might fill the gap
 
 ### Step 6: Log the Query
 
-Append to `log.md`:
+Add this entry at the top of today's section in `log.md`, as `llm-wiki` describes:
 ```
 - [TIMESTAMP] QUERY query="the user's question" result_pages=N mode=normal|index_only|filtered escalated=true|false
 ```
@@ -128,8 +129,8 @@ Structure answers like this:
 
 > **Based on the wiki:**
 >
-> [Your synthesized answer with [[wikilinks]] to source pages]
+> [Your synthesized answer with links to source pages]
 >
-> **Pages consulted:** [[page-a]], [[page-b]], [[page-c]]
+> **Pages consulted:** [Page A](/concepts/page-a.md), [Page B](/entities/page-b.md)
 >
 > **Gaps:** [What the wiki doesn't cover that might be relevant]

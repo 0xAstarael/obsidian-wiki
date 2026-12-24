@@ -25,8 +25,8 @@ Think of raw sources as the "source code" — authoritative but hard to query di
 
 A collection of interconnected Obsidian-compatible markdown files organized by category. This is the compiled knowledge — synthesized, cross-referenced, and navigable. Each page has:
 
-- YAML frontmatter (title, category, tags, sources, timestamps)
-- Obsidian `[[wikilinks]]` connecting related concepts
+- YAML frontmatter (type, title, description, tags, sources, created, generated)
+- Standard markdown links connecting related concepts
 - Clear provenance — every claim traces back to a source
 
 The wiki lives at the path configured via `OBSIDIAN_VAULT_PATH` in `.env`.
@@ -78,7 +78,7 @@ $OBSIDIAN_VAULT_PATH/
 
 **When knowledge is general** (a concept like "React Server Components", a person like "Andrej Karpathy", a widely applicable skill), put it in the global category directory.
 
-**Cross-referencing:** Project pages should `[[wikilink]]` to global pages and vice versa. A project's overview page should link to the key concept, skill, and entity pages relevant to that project — whether they live under the project or globally.
+**Cross-referencing:** Project pages should link to global pages and vice versa. A project's overview page should link to the key concept, skill, and entity pages relevant to that project — whether they live under the project or globally.
 
 **Naming rule:** The project overview file must be named `<project-name>.md`, not `_project.md`. Obsidian's graph view uses the filename as the node label — `_project.md` makes every project appear as `_project` in the graph, making it unreadable. So `projects/my-project/my-project.md`, `projects/another-project/another-project.md`, etc.
 
@@ -86,12 +86,15 @@ Each project directory has an overview page structured like this:
 
 ```markdown
 ---
+type: Project
 title: My Project
-category: project
+description: What the project is, in one or two sentences.
 tags: [ai, web, backend]
+sources:
+  - resource: "file: ~/code/my-project"
 source_path: ~/.claude/projects/-Users-name-Documents-projects-my-project
-created: 2026-03-01T00:00:00Z
-updated: 2026-04-06T00:00:00Z
+created: 2026-03-01
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-04-06T09:12:44Z" }
 ---
 
 # My Project
@@ -99,11 +102,11 @@ updated: 2026-04-06T00:00:00Z
 One-paragraph summary of what this project is.
 
 ## Key Concepts
-- [[concepts/some-api]] — used for core functionality
-- [[projects/my-project/concepts/main-architecture]] — project-specific architecture
+- [Some API](/concepts/some-api.md): used for core functionality
+- [Main architecture](/projects/my-project/concepts/main-architecture.md): project-specific architecture
 
 ## Related
-- [[entities/some-service]] — deployment platform
+- [Some service](/entities/some-service.md): deployment platform
 ```
 
 ## Special Files
@@ -114,31 +117,58 @@ Every wiki has these files at its root:
 A content-oriented catalog organized by category. Each entry has a one-line summary and tags. Rebuild this after every ingest operation. Format:
 
 ```markdown
-# Wiki Index
+---
+okf_version: "0.3"
+title: Wiki Index
+description: "One sentence saying what this wiki holds."
+---
 
-## Concepts
-- [[transformer-architecture]] — The dominant architecture for sequence modeling ( #ml #architecture)
-- [[attention-mechanism]] — Core building block of transformers ( #ml #fundamentals)
+# Concepts
 
-## Entities
-- [[andrej-karpathy]] — AI researcher, educator, former Tesla AI director ( #person #ml)
+* [Transformer architecture](/concepts/transformer-architecture.md) - The dominant architecture for sequence modeling ( #ml #architecture)
+* [Attention mechanism](/concepts/attention-mechanism.md) - Core building block of transformers ( #ml #fundamentals)
+
+# Entities
+
+* [Andrej Karpathy](/entities/andrej-karpathy.md) - AI researcher and educator ( #person #ml)
 ```
+
+Use one `#` heading per section and one `* [Title](/path.md) - description` line per page. Every list line in this file has that shape.
+
 **Format rule**: Add a space after the opening `(` and tags.
 ❌ Don't: `description (#tag)` — breaks tag parsing
 ✅ Do: `description ( #tag)` — proper spacing and tag parsing
 
 ### `log.md`
-Chronological append-only record tracking every operation. Each entry is parseable:
+Chronological record tracking every operation, newest first. Each entry is parseable:
 
 ```markdown
-## Log
+# Wiki Log
 
-- [2024-03-15T10:30:00Z] INGEST source="papers/attention.pdf" pages_updated=12 pages_created=3
-- [2024-03-15T11:00:00Z] QUERY query="How do transformers handle long sequences?" result_pages=4
+## 2024-03-16
 - [2024-03-16T09:00:00Z] LINT issues_found=2 orphans=1 contradictions=1
-- [2024-03-17T10:00:00Z] ARCHIVE reason="rebuild" pages=87 destination="_archives/..."
-- [2024-03-17T10:05:00Z] REBUILD archived_to="_archives/..." previous_pages=87
+
+## 2024-03-15
+- [2024-03-15T11:00:00Z] QUERY query="How do transformers handle long sequences?" result_pages=4
+- [2024-03-15T10:30:00Z] INGEST source="papers/attention.pdf" pages_updated=12 pages_created=3
 ```
+
+The file has no frontmatter. Days run newest first, and inside a day the newest entry comes first. To add an entry, put it at the top of today's section. When today has no section, create its `## YYYY-MM-DD` heading above the newest day, under `# Wiki Log`. Past entries are never changed. An entry line is `- [timestamp] VERB key=value ...`.
+
+### `hot.md`
+A short snapshot of recent activity. It is a working file and not a knowledge page, so it has no `type`:
+
+```markdown
+---
+title: Hot Cache
+updated: 2024-03-16T09:00:00Z
+---
+
+## Recent Activity
+- [2024-03-15T10:30:00Z] INGEST: the attention paper, with three new concept pages → [Attention mechanism](/concepts/attention-mechanism.md).
+```
+
+It keeps its `updated` key, which every write to the file sets to the current time. The `wiki-ingest` skill has the full template.
 
 ### `.manifest.json`
 Tracks every source file that has been ingested — path, timestamps, what wiki pages it produced. This is the backbone of the delta system. See the `wiki-status` skill for the full schema.
@@ -151,22 +181,24 @@ The manifest enables:
 
 ## Page Template
 
-When creating a new wiki page, use this structure:
+The format is Open Knowledge Format (OKF) v0.3. This section, Links and Special Files define it for every skill in this framework. When creating a new wiki page, use this structure:
 
 ```markdown
 ---
+type: Concept
 title: Page Title
-category: concepts
+description: One or two sentences, at most 200 characters, so a reader or another skill can preview the page without opening it.
 tags: [ml, architecture]
 aliases: [alternate name]
-sources: [papers/attention.pdf]
-summary: One or two sentences, ≤200 chars, so a reader (or another skill) can preview this page without opening it.
+sources:
+  - resource: "file: papers/attention.pdf"
+  - resource: "claude-conversation: 3f2a91c0 (2026-03-15) attention discussion"
 provenance:
   extracted: 0.72
   inferred: 0.25
   ambiguous: 0.03
-created: 2024-03-15T10:30:00Z
-updated: 2024-03-15T10:30:00Z
+created: 2024-03-15
+generated: { by: "claude-code/claude-opus-5-6", at: "2024-03-15T10:30:00Z" }
 ---
 
 # Page Title
@@ -176,10 +208,10 @@ One-paragraph summary of what this page covers.
 ## Key Ideas
 
 - The source's central claim, paraphrased directly.
-- A generalization the source implies but doesn't state outright. ^[inferred]
+- A generalization the source implies but does not state outright. ^[inferred]
 - A figure two sources disagree on. ^[ambiguous]
 
-Use [[wikilinks]] to connect to related pages.
+Link to related pages with standard markdown links: [Attention mechanism](/concepts/attention-mechanism.md).
 
 ## Open Questions
 
@@ -187,8 +219,24 @@ Things that are unresolved or need more sources.
 
 ## Sources
 
-- [[references/attention-is-all-you-need]] — Original paper
+- [Attention Is All You Need](/references/attention-is-all-you-need.md): the original paper
 ```
+
+### Frontmatter rules
+
+- `type` is required and comes from the page's top folder: `concepts` Concept, `entities` Entity, `skills` Skill, `references` Reference, `synthesis` Synthesis, `projects` Project, `journal` Journal. Every page under `projects/` is a Project, whatever its subfolder. A web page saved in `misc/` is a Reference. There is no `category` key.
+- `description` replaces `summary`. It has the same purpose and the same 200-character limit.
+- `sources` is a list of mappings. Each has `resource`: a URL, a page in the vault (`/references/a.md`), or a plain description of where the fact came from. Write a file outside the vault as `"file: <path>"`, because the checker reads a bare path as a page in the vault. `title` and `accessed` are optional.
+- `generated` says who last wrote the page's content and when. Set it when you create a page or change what it says.
+  - `by` is `<agent>/<model id>`, for example `claude-code/claude-opus-5-6`. Use the model you are running as. An unattended script writes `process:<job id>`.
+  - `at` is the current UTC time read from the clock (`date -u +%Y-%m-%dT%H:%M:%SZ`), never a guessed one. Without a shell, use the date of the newest source you read, as `YYYY-MM-DDT00:00:00Z`.
+  - A fix that changes no meaning (a link, a typo, a tag) leaves `generated` alone. There is no `updated` key.
+- `created` is a date. It is set once and never changed.
+- `status` is reserved for `draft`, `stable` or `deprecated`. A project's own state goes in `stage`.
+- To retire a page, set `status: deprecated` and `superseded_by: /path/to/new-page.md`. Do not delete it. When a page moves, leave a short deprecated page at the old path and point existing links at the new one.
+- Other keys (`provenance`, `tags`, `aliases`, a project's own keys) are unchanged.
+- Put a title, description or `resource` in double quotes when it contains a colon followed by a space, or a `#`. Unquoted, it is not valid YAML. A folded value (`>-`) also works for a title or description.
+- Never re-serialise frontmatter you did not change. Edit only the lines you mean to edit.
 
 ## Provenance Markers
 
@@ -209,11 +257,11 @@ Example:
 ```
 
 **Why this syntax:**
-- `^[...]` is footnote-adjacent in Obsidian — renders cleanly and never collides with `[[wikilinks]]`.
+- `^[...]` is footnote-adjacent in Obsidian — renders cleanly and never collides with a markdown link.
 - Inline (suffix) so a single bullet stays a single bullet.
 - Default = extracted means existing pages without markers stay valid.
 
-**Frontmatter summary:** Optionally surface the rough mix at the page level so the user can scan for speculation-heavy pages without reading them:
+**Frontmatter block:** Optionally surface the rough mix at the page level so the user can scan for speculation-heavy pages without reading them:
 
 ```yaml
 provenance:
@@ -230,13 +278,13 @@ Reading the vault is the dominant cost of every read-side skill. Use the cheapes
 
 | Need | Primitive | Relative cost |
 |---|---|---|
-| Does a page exist? What's its title/category/tags? | Read `index.md`; `Grep` frontmatter blocks (scope with a pattern that targets `^---` blocks at file heads) | **Cheapest** |
-| 1–2 sentence preview of a page | Read the `summary:` field in its frontmatter | **Cheap** |
+| Does a page exist? What's its title/type/tags? | Read `index.md`; `Grep` frontmatter blocks (scope with a pattern that targets `^---` blocks at file heads) | **Cheapest** |
+| 1–2 sentence preview of a page | Read the `description:` field in its frontmatter | **Cheap** |
 | A specific claim or section inside a page | `Grep -A <n> -B <n> "<term>" <file>` — returns only the matching lines plus context | **Medium** |
 | Whole-page content | `Read <file>` | **Expensive** — last resort |
-| Relationships across pages | `Grep "\[\[.*?\]\]"` across the vault, or walk wikilinks from a known page | Case-by-case |
+| Relationships across pages | `check.py VAULT --links` or `--links-to <page>` (see "Check before you finish"). Without a shell, `Grep "\]\(/"` across the vault, or follow the links from a known page | Case-by-case |
 
-**The rule:** escalate only when the cheaper primitive can't answer the question. If you can answer from `summary:` fields alone, don't read page bodies. If a grepped section with `-A 10 -B 2` gives you the claim, don't read the whole page. A 500-line page opened to read 15 lines is 485 lines of wasted tokens.
+**The rule:** escalate only when the cheaper primitive can't answer the question. If you can answer from `description:` fields alone, don't read page bodies. If a grepped section with `-A 10 -B 2` gives you the claim, don't read the whole page. A 500-line page opened to read 15 lines is 485 lines of wasted tokens.
 
 **Why this matters:** a 20-page vault lets you get away with full-vault scans. A 200-page vault does not. The primitives above are how the skills framework scales to large vaults without a database.
 
@@ -254,36 +302,39 @@ Skills that consume this table: `wiki-query`, `cross-linker`, `wiki-lint`, `wiki
 
 5. **Human curates, LLM maintains.** The human decides what sources to add and what questions to ask. The LLM handles the bookkeeping — updating cross-references, maintaining consistency, noting contradictions.
 
-6. **Obsidian is the IDE.** The user browses and explores the wiki in Obsidian. Everything must be valid Obsidian markdown with working wikilinks.
+6. **Obsidian is the IDE.** The user browses and explores the wiki in Obsidian. Everything must be valid Obsidian markdown with working links.
 
-## Link Format
+## Links
 
-All internal links connecting wiki pages are controlled by `OBSIDIAN_LINK_FORMAT` (read from `~/.obsidian-wiki/config` or `.env`, default: `wikilink`).
+- Links between pages are standard markdown links. `[[wikilinks]]` are not links in this format and are never written.
+- The target starts at the vault root with a leading slash and includes `.md`: `[Attention mechanism](/concepts/attention-mechanism.md)`. A link relative to the page's own folder is also valid, and existing ones are left as they are.
+- The label is the target page's `title`, or other words that fit the sentence.
+- Percent-encode a space as `%20` and parentheses as `%28` and `%29` in the target: `[Vector databases](/synthesis/Research:%20Vector%20databases.md)`.
+- A heading link adds `#` and the heading text, percent-encoded: `(/projects/my-project/my-project.md#Open%20items)`.
+- A link to a page that does not exist yet is allowed. It marks a page worth writing.
+- Obsidian follows these links, shows them as backlinks and draws them in the graph. The vault's `.obsidian/app.json` sets `"useMarkdownLinks": true` and `"newLinkFormat": "relative"`, so links made by hand in Obsidian are also markdown.
 
-| Setting | Syntax | Example |
-|---|---|---|
-| `wikilink` *(default)* | `[[path/to/page]]` or `[[path/to/page\|display text]]` | `[[concepts/foo\|foo]]` |
-| `markdown` | `[display text](relative/path.md)` | `[foo](../concepts/foo.md)` |
+## Check before you finish
 
-### Generating markdown-format links
+After writing pages, run the checker when the session has a shell:
 
-When `OBSIDIAN_LINK_FORMAT=markdown`:
-1. Compute the path from the **current file's directory** to the **target `.md` file** using `..` to climb up as needed.
-2. Use the page title or a natural phrase as display text.
-3. Always include the `.md` extension.
+```bash
+uv run <plugin root>/scripts/okf/check.py "$OBSIDIAN_VAULT_PATH"
+```
 
-| Current file | Target | Relative link |
-|---|---|---|
-| `index.md` | `concepts/foo.md` | `[foo](concepts/foo.md)` |
-| `concepts/foo.md` | `entities/bar.md` | `[bar](../entities/bar.md)` |
-| `projects/my-project/my-project.md` | `concepts/foo.md` | `[foo](../../concepts/foo.md)` |
-| `projects/my-project/concepts/arch.md` | `entities/bar.md` | `[bar](../../../entities/bar.md)` |
+The plugin root is two folders above this skill's base directory. Exit 0 means the vault is in format. On exit 1, fix every failure on a page you wrote and run it again. Report failures on pages you did not write and leave them. Without a shell, re-read each page you wrote against the rules above.
 
-The `[[path\|display text]]` wikilink form maps to `[display text](relative/path.md)` in Markdown mode.
+The vault's `.okf-check.toml` lists folders that are frozen. Do not write into them and do not fix them. Links from other pages into them are fine.
 
-**Scope:** this setting affects only newly written or updated links. Existing vault content is never automatically migrated — users who want to convert old links can run the `cross-linker` or `wiki-lint` skill.
+The same script answers questions about the link graph:
 
-Every write skill reads `OBSIDIAN_LINK_FORMAT` from config before generating links and applies the correct format.
+| Command | Prints |
+|---|---|
+| `check.py VAULT --links` | Every internal link whose target exists, as `source<TAB>line<TAB>target`. Paths have no leading slash. |
+| `check.py VAULT --links-to concepts/a.md` | What links to one page, as `source:line` |
+| `check.py VAULT --missing` | The format failures, then every link to a page that does not exist (`M001`) |
+
+Links written inside frozen folders are not listed.
 
 ## Environment Variables
 
@@ -293,7 +344,6 @@ The wiki is configured through environment variables (see `.env.example`). The o
 - `OBSIDIAN_SOURCES_DIR` — Where raw source documents are
 - `OBSIDIAN_CATEGORIES` — Comma-separated list of categories
 - `CLAUDE_HISTORY_PATH` — Where to find Claude conversation data
-- `OBSIDIAN_LINK_FORMAT` — Internal link syntax: `wikilink` (default) or `markdown`
 
 No API keys are needed — the agent running these skills already has LLM access built in.
 

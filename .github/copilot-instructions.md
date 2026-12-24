@@ -12,8 +12,9 @@ This project is a **skill-based framework** for building and maintaining an Obsi
 ## Key Concepts
 
 - The wiki is a **compiled artifact** — knowledge distilled from raw sources into interconnected pages.
-- Every wiki page has YAML frontmatter: `title`, `category`, `tags`, `sources`, `created`, `updated`.
-- Pages are connected with Obsidian `[[wikilinks]]`.
+- Every wiki page has YAML frontmatter with a required `type`, plus `title`, `description`, `tags`, `sources`, `created` and `generated`.
+- Pages connect with standard markdown links that start at the vault root, such as `[Page](/concepts/page.md)`.
+- The format is Open Knowledge Format v0.3, and the `llm-wiki` skill defines it.
 - A `.manifest.json` in the vault root tracks all ingested sources for delta-based updates.
 - `index.md` and `log.md` must be updated after every operation.
 
@@ -31,7 +32,7 @@ This project is a **skill-based framework** for building and maintaining an Obsi
 | Query | `.skills/wiki-query/` | Answer questions from wiki |
 | Lint | `.skills/wiki-lint/` | Find broken links, orphans |
 | Rebuild | `.skills/wiki-rebuild/` | Archive and rebuild |
-| Cross-Linker | `.skills/cross-linker/` | Auto-discover and insert missing wikilinks |
+| Cross-Linker | `.skills/cross-linker/` | Auto-discover and insert missing links |
 | Tag Taxonomy | `.skills/tag-taxonomy/` | Enforce consistent tag vocabulary |
 | LLM Wiki | `.skills/llm-wiki/` | Core architecture pattern |
 | Skill Creator | `.skills/skill-creator/` | Create new skills |
@@ -39,6 +40,6 @@ This project is a **skill-based framework** for building and maintaining an Obsi
 ## Coding Conventions
 
 - When creating wiki pages, always use YAML frontmatter.
-- Use `[[wikilinks]]` syntax for cross-references — NOT markdown links.
+- Use markdown links for cross-references, such as `[Page](/concepts/page.md)`. Never write wikilinks.
 - Project-specific knowledge goes in `projects/<name>/`. Global knowledge goes in top-level categories.
 - Never modify the `.obsidian/` directory.
