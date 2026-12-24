@@ -3,8 +3,10 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
 from check import check_vault
 from convert import convert_vault
+from okf_config import VaultError
 
 
 VAULT = {
@@ -66,10 +68,8 @@ def test_crlf_file_keeps_its_line_endings_on_disk(vault):
 def test_nothing_is_written_when_a_page_cannot_be_read(vault):
     root = vault({"concepts/a.md": "---\ntitle: A\n---\n"})
     (root / "concepts/b.md").write_bytes(b"\xff\xfe")
-    try:
+    with pytest.raises(VaultError, match="concepts/b.md"):
         convert_vault(root)
-    except UnicodeDecodeError:
-        pass
     assert (root / "concepts/a.md").read_text() == "---\ntitle: A\n---\n"
 
 def test_cli(vault, tmp_path):
@@ -95,3 +95,18 @@ def test_a_block_that_only_looks_like_frontmatter_is_a_conflict(vault):
         assert [c["detail"] for c in convert_vault(root)["conflicts"]] == ["malformed frontmatter"]
         assert (root / "concepts/z.md").read_text() == text
         assert "K002" in {f["code"] for f in check_vault(root).failures}
+
+def test_an_unreadable_file_is_named_and_exits_2(vault):
+    scripts = Path(__file__).parents[2] / "scripts/okf"
+    root = vault({**VAULT, "drive/bad.md": "x"})
+    (root / "drive/bad.md").write_bytes(b"\xff\xfe")
+    assert convert_vault(root)["pages_changed"] == 5      # frozen, so the converter does not need it
+    run = subprocess.run([sys.executable, str(scripts / "check.py"), str(root)], capture_output=True, text=True)
+    assert run.returncode == 2 and "drive/bad.md" in run.stderr and "Traceback" not in run.stderr
+    (root / "drive/bad.md").unlink()
+    (root / "concepts/dangling.md").symlink_to(root / "nowhere.md")
+    run = subprocess.run([sys.executable, str(scripts / "check.py"), str(root)], capture_output=True, text=True)
+    assert run.returncode == 2 and "concepts/dangling.md" in run.stderr
+    (root / "concepts/b.md").write_bytes(b"\xff")
+    run = subprocess.run([sys.executable, str(scripts / "convert.py"), str(root)], capture_output=True, text=True)
+    assert run.returncode == 2 and "concepts/b.md" in run.stderr and "Traceback" not in run.stderr

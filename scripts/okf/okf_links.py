@@ -18,9 +18,15 @@ from urllib.parse import quote
 from okf_config import Config
 from okf_frontmatter import page_title, split
 
-# The alias may wrap once onto the next line, which happens in hard-wrapped pages.
-WIKILINK = re.compile(r"(!?)\[\[((?:(?!\]\]|\[\[|\n).)+(?:\n(?!\s*\n)(?:(?!\]\]|\[\[|\n).)+)?)\]\]")
-MD_TARGET = re.compile(r"(?<!\\)\]\(\s*(?:<([^>\n]*)>|((?:[^()\s]|\([^()\s]*\))+))(?:\s+\"[^\"]*\")?\s*\)")
+# The alias may wrap onto the next lines of its paragraph, which happens in hard-wrapped pages.
+WIKILINK = re.compile(r"(!?)\[\[((?:(?!\]\]|\[\[|\n).)+(?:\n(?!\s*(?:\n|[-*+]\s|\d+[.)]\s|#{1,6}\s|\|))(?:(?!\]\]|\[\[|\n).)+)*)\]\]")
+# The last alternative is a page path with a raw space. It is no valid link, but it is meant as one.
+MD_TARGET = re.compile(
+    r"(?<!\\)\]\(\s*(?:<([^>\n]*)>|((?:[^()\s]|\([^()\s]*\))+)|([^()<>\n\"']*?\.md(?:#[^()<>\n\"']*)?))"
+    r"(?:\s+(?:\"[^\"]*\"|'[^']*'))?\s*\)"
+)
+EMBED_SIZE = re.compile(r"(?:^|\\?\|)\s*\d+(?:x\d+)?$")
+OTHER_FILE = re.compile(r"\.(?:png|jpe?g|gif|webp|svg|heic|pdf|mp[34]|mov|wav|m4a|csv|tsv|jsonl?|txt|html?|ya?ml|toml|py|canvas|base)$", re.I)
 FENCE = re.compile(r"^([ \t]*(?:>[ \t]*)*(?:[-*+][ \t]+|\d+[.)][ \t]+)?)(`{3,}|~{3,})([^\n]*)$")
 CODE_SPAN = re.compile(r"(?<![`\\])(`+)(?!`)(.+?)(?<!`)\1(?!`)", re.S)
 # A line that starts a new block, so a code span cannot reach across it.
@@ -39,7 +45,7 @@ def _leaves(prefix: str, line: str) -> bool:
     return False
 
 
-def _code_ranges(body: str) -> list[tuple[int, int]]:
+def code_ranges(body: str) -> list[tuple[int, int]]:
     """Character ranges of fenced blocks and inline code spans, in order."""
     ranges: list[tuple[int, int]] = []
     para_start = pos = fence_start = 0
@@ -75,7 +81,7 @@ def _code_ranges(body: str) -> list[tuple[int, int]]:
 
 
 def _outside_code(pattern: re.Pattern, body: str) -> list[re.Match]:
-    ranges = _code_ranges(body)
+    ranges = code_ranges(body)
     starts = [s for s, _ in ranges]
 
     def in_code(at: int) -> bool:
@@ -96,7 +102,7 @@ def find_wikilinks(body: str) -> list[tuple[int, str]]:
 
 def markdown_links(body: str) -> list[tuple[int, str]]:
     """(line, target) of each markdown link and image outside code."""
-    return [(_line(body, m.start()), m[1] if m[1] is not None else m[2]) for m in _outside_code(MD_TARGET, body)]
+    return [(_line(body, m.start()), next(g for g in m.groups() if g is not None)) for m in _outside_code(MD_TARGET, body)]
 
 
 # ---- resolution -------------------------------------------------------------
@@ -125,8 +131,8 @@ class PageIndex:
                 rel = path.relative_to(vault).as_posix()
                 index.files[_key(rel)] = rel
                 index.by_name.setdefault(_key(name), []).append(rel)
-                if name.endswith(".md"):
-                    title = page_title(split(path.read_text(encoding="utf-8"))[0])
+                if name.endswith(".md") and path.is_file():
+                    title = page_title(split(path.read_text(encoding="utf-8", errors="replace"))[0])
                     if title:
                         index.titles[rel] = " ".join(title.split())
             if folder != vault:
@@ -184,6 +190,16 @@ def _file_label(path: str) -> str:
     return path.rstrip("/").rsplit("/", 1)[-1].removesuffix(".md")
 
 
+def _balanced(label: str) -> str:
+    """The label with its brackets escaped when they do not pair up, since those end a link early."""
+    depth = 0
+    for char in re.sub(r"\\.", "", label):
+        depth += (char == "[") - (char == "]")
+        if depth < 0:
+            break
+    return re.sub(r"(?<!\\)([\[\]])", r"\\\1", label) if depth else label
+
+
 def convert_links(body: str, source_rel: str, index: PageIndex) -> LinkResult:
     rows: list[LinkRow] = []
     out, last = [], 0
@@ -191,33 +207,34 @@ def convert_links(body: str, source_rel: str, index: PageIndex) -> LinkResult:
     for m in _outside_code(WIKILINK, body):
         parts = re.split(r"\\?\|", m[2], maxsplit=1)
         target, _, heading = (" ".join(p.split()) for p in parts[0].partition("#"))
-        alias = parts[1].strip() if len(parts) > 1 else ""
+        alias = _balanced(parts[1].strip()) if len(parts) > 1 else ""
         line = _line(body, m.start())
         fragment = "#" + quote(heading, safe="") if heading else ""
 
         def row(kind: str) -> None:
-            rows.append(LinkRow(kind, source_rel, line, target or "#" + heading))
+            rows.append(LinkRow(kind, source_rel, line, target + ("#" + heading if heading else "")))
 
         found, several, path = _resolve(target, source_rel, index) if target else (None, False, "")
         if m[1]:
+            caption = EMBED_SIZE.sub("", alias).strip()
             if found and not found.endswith("/"):
-                text = f"![](/{quote(found)}{fragment})"
+                text = f"![{caption}](/{quote(found)}{fragment})"
                 row("converted")
             else:
-                text = f"`{target}`"
+                text = f"`{target or '#' + heading}`" + (f" ({caption})" if caption else "")
                 row("embed_unresolved")
         elif not target:
-            text = f"[{alias or heading}]({fragment})"
+            text = f"[{alias or _balanced(heading)}]({fragment})"
             row("converted")
         elif found:
             text = f"[{alias or _title_label(found, body, m.start(), index)}](/{quote(found)}{fragment})"
             row("converted")
         elif "/" in target and not path.startswith(".."):
-            path = path.removesuffix(".md")
-            text = f"[{alias or _file_label(path)}](/{quote(path)}.md{fragment})"
+            path = path if OTHER_FILE.search(path) else path.removesuffix(".md") + ".md"
+            text = f"[{alias or _file_label(path)}](/{quote(path)}{fragment})"
             row("missing")
         else:
-            text = alias or _file_label(target)
+            text = alias or _file_label(target) + ("#" + heading if heading else "")
             row("unlinked")
         if several:
             row("ambiguous")

@@ -52,6 +52,23 @@ def split(text: str) -> tuple[str | None, str]:
     return "".join(line + "\n" for line in lines[1:end]), "\n".join(lines[end + 1:])
 
 
+def _restore_endings(text: str, body: str, original: str) -> str:
+    """Give `text` the line endings of `original`, line by line in the body when they are mixed."""
+    endings = re.findall(r"\r?\n", original)
+    if "\r\n" not in endings:
+        return text
+    lines = text.split("\n")
+    count = len(lines) - 1
+    usual = max(("\n", "\r\n"), key=endings.count)
+    if len(set(endings)) == 1 or body.count("\n") != split(original)[1].count("\n"):
+        new = [usual] * count
+    else:  # the body still has its lines, so each keeps its own ending
+        kept = body.count("\n")
+        tail = endings[len(endings) - kept:]
+        new = [endings[0]] * (count - kept) + tail
+    return "".join(line + end for line, end in zip(lines, [*new, ""]))
+
+
 def is_malformed(fm: str | None, body: str) -> bool:
     """True when `split` found no frontmatter in a file that starts with a `---` line."""
     return fm is None and re.match(r"\s*---[ \t]*(\n|$)", body) is not None
@@ -62,8 +79,7 @@ def join(fm: str | None, body: str, original: str) -> str:
     text = body if fm is None else f"---\n{fm}---\n{body}"
     if fm is not None and not body and original and not original.endswith("\n"):
         text = text[:-1]
-    if "\r\n" in original:
-        text = text.replace("\n", "\r\n")
+    text = _restore_endings(text, body, original)
     return BOM + text if original.startswith(BOM) else text
 
 

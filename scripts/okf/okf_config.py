@@ -30,6 +30,10 @@ def _matches(entries: tuple[str, ...], rel: str) -> bool:
     return any(rel.startswith(e) if e.endswith("/") else rel == e for e in entries)
 
 
+class VaultError(Exception):
+    """The vault holds a file that the tools cannot read."""
+
+
 @dataclass(frozen=True)
 class Config:
     frozen: tuple[str, ...] = ()
@@ -49,6 +53,15 @@ def load_config(vault: Path) -> Config:
         return Config()
     data = tomllib.loads(path.read_text(encoding="utf-8"))
     return Config(tuple(data.get("frozen", ())), tuple(data.get("no_type", ())))
+
+
+def read_page(vault: Path, rel: str) -> str:
+    """The file's text with its line endings as they are."""
+    try:
+        with open(vault / rel, encoding="utf-8", newline="") as f:
+            return f.read()
+    except (OSError, UnicodeDecodeError) as exc:
+        raise VaultError(f"cannot read {rel}: {exc}") from None
 
 
 def live_pages(vault: Path, cfg: Config) -> list[str]:

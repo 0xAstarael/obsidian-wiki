@@ -112,3 +112,30 @@ def test_an_unclosed_fence_ends_with_its_quote_or_list_item():
 def test_an_escaped_backtick_does_not_open_a_code_span():
     assert find_wikilinks("a \\` tick [[a]] and \\` more\n") == [(1, "[[a]]")]
     assert find_wikilinks("`C:\\` [[a]] `[[x]]`\n") == [(1, "[[a]]")]
+
+def test_embed_keeps_a_caption_and_drops_a_size(vault):
+    assert conv(vault, "![[map (old).png|The map]]").text == "![The map](/projects/dnd/img/map%20%28old%29.png)"
+    assert conv(vault, "![[map (old).png|400x300]]").text == "![](/projects/dnd/img/map%20%28old%29.png)"
+    assert conv(vault, "![[gone.png|The map]]").text == "`gone.png` (The map)"
+    assert conv(vault, "![[#Part]]").text == "`#Part`"
+
+def test_alias_wrapped_over_three_lines(vault):
+    assert conv(vault, "[[projects/cc/app|a\nb\nc]]").text == "[a\nb\nc](/projects/cc/app.md)"
+    assert find_wikilinks("- stray [[ here\n- and ]] there\n") == []
+
+def test_unbalanced_brackets_in_an_alias_are_escaped(vault):
+    assert conv(vault, "[[projects/cc/app|x ] y]]").text == r"[x \] y](/projects/cc/app.md)"
+    assert conv(vault, "[[projects/cc/app|x [y] z]]").text == "[x [y] z](/projects/cc/app.md)"
+
+def test_missing_file_that_is_not_a_page_gets_no_md(vault):
+    assert conv(vault, "[[foo/bar.png]]").text == "[bar.png](/foo/bar.png)"
+    assert conv(vault, "[[foo/v0.2]]").text == "[v0.2](/foo/v0.2.md)"
+
+def test_unlinked_name_keeps_its_heading(vault):
+    r = conv(vault, "[[nowhere#Hist]]")
+    assert r.text == "nowhere#Hist" and r.rows[0].target == "nowhere#Hist"
+
+def test_markdown_links_sees_raw_spaces_and_single_quoted_titles():
+    assert markdown_links("[x](/no such.md) [y](/nope.md 'T') [z](/a b.md#c d)") == [
+        (1, "/no such.md"), (1, "/nope.md"), (1, "/a b.md#c d")]
+    assert markdown_links("f[0](see the notes)") == []

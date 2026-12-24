@@ -30,15 +30,15 @@ The report's `line` numbers refer to the file before the conversion.
 | `ambiguous` | Several files matched. The nearest one was used. |
 | `missing` | The page does not exist. The link points at the path it named. |
 | `unlinked` | A bare name with no page. It is now plain text. |
-| `embeds_unresolved` | An image that was not found. Its name is now in backticks. |
+| `embeds_unresolved` | An image that was not found. Its name is now in backticks, with its caption after it. |
 | `conflicts` | Frontmatter left as it was, with the reason. `malformed frontmatter` means the `---` lines are not exact. |
 | `frontmatter_fallback` | The `sources` block was rewritten from its parsed values |
 
-Exit status: 0, or 2 when the vault path is not a folder.
+Exit status: 0, or 2 when the vault path is not a folder or a page cannot be read. Nothing is written in that case.
 
 ## The checker
 
-It runs `vendor/validate.py`, the official validator, and adds the checks that one lacks. Exit status: 0 with no failures, 1 with any, 2 for a bad vault path. `--links` and `--links-to` always exit 0.
+It runs `vendor/validate.py`, the official validator, and adds the checks that one lacks. Exit status: 0 with no failures, 1 with any, 2 when the check could not run (a bad vault path, or a file that is not UTF-8). `--links` and `--links-to` always exit 0.
 
 | Code | Failure |
 |---|---|

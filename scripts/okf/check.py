@@ -6,7 +6,7 @@
 
 Usage: uv run scripts/okf/check.py VAULT [--json] [--missing] [--links] [--links-to REL]
 
-Exit status: 0 no failures, 1 failures, 2 bad vault path. See README.md for the codes.
+Exit status: 0 no failures, 1 failures, 2 the check could not run. See README.md for the codes.
 """
 
 from __future__ import annotations
@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import unquote
 
-from okf_config import RESERVED, Config, live_pages, load_config
+from okf_config import RESERVED, Config, VaultError, live_pages, load_config, read_page
 from okf_frontmatter import key_line, load_mapping, split
 from okf_links import PageIndex, find_wikilinks, markdown_links
 from okf_special import INDEX_ENTRY, is_index_entry_line
@@ -46,9 +46,13 @@ def _sorted(rows: list[dict]) -> list[dict]:
 
 
 def _validator_failures(vault: Path, cfg: Config) -> list[dict]:
+    for path in sorted(vault.rglob("*.md")):  # it reads frozen pages too, and dies on a bad one without naming it
+        rel = path.relative_to(vault).as_posix()
+        if not any(part.startswith(".") for part in rel.split("/")):
+            read_page(vault, rel)
     run = subprocess.run([sys.executable, str(VALIDATOR), str(vault), "--json"], capture_output=True, text=True)
     if run.returncode not in (0, 1) or not run.stdout:
-        raise RuntimeError(f"validate.py failed with exit {run.returncode}: {run.stderr.strip()}")
+        raise VaultError(f"validate.py failed with exit {run.returncode}: {run.stderr.strip()}")
     out = []
     for f in json.loads(run.stdout)["findings"]:
         rel, code = f["path"], f["code"]
@@ -85,17 +89,12 @@ def _page_failures(rel: str, text: str, cfg: Config) -> list[dict]:
     return out
 
 
-def _read(vault: Path, rel: str) -> str:
-    with open(vault / rel, encoding="utf-8", newline="") as f:
-        return f.read()
-
-
 def _links(vault: Path, cfg: Config) -> tuple[list[tuple[str, int, str]], list[dict]]:
     """Every internal link: the rows that resolve, and those that do not."""
     index = PageIndex.build(vault, cfg)
     found, missing = [], []
     for rel in live_pages(vault, cfg):
-        text = _read(vault, rel)
+        text = read_page(vault, rel)
         body = split(text)[1]
         offset = text.count("\n") - body.count("\n")
         for line, target in markdown_links(body):
@@ -131,11 +130,19 @@ def check_vault(vault: Path) -> CheckResult:
     cfg = load_config(vault)
     failures = _validator_failures(vault, cfg)
     for rel in live_pages(vault, cfg):
-        failures += _page_failures(rel, _read(vault, rel), cfg)
+        failures += _page_failures(rel, read_page(vault, rel), cfg)
     return CheckResult(_sorted(failures), _sorted(_links(vault, cfg)[1]))
 
 
 def main(argv: list[str] | None = None) -> int:
+    try:
+        return _run(argv)
+    except VaultError as exc:
+        print(f"check.py: {exc}", file=sys.stderr)
+        return 2
+
+
+def _run(argv: list[str] | None) -> int:
     parser = argparse.ArgumentParser(description="Check that a wiki is Open Knowledge Format v0.3.")
     parser.add_argument("vault", type=Path)
     parser.add_argument("--json", action="store_true", help="print failures and missing links as JSON")
