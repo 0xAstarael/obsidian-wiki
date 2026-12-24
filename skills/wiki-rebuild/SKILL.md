@@ -21,6 +21,8 @@ You are performing a destructive operation on the wiki. Always archive first, al
    - **Archive + Rebuild** — snapshot, then reprocess all sources from scratch
    - **Restore** — bring back a previous archive
 
+Every page and special file this skill writes follows the format in `llm-wiki`. Add each log entry below at the top of today's section in `log.md`, and create the `## YYYY-MM-DD` heading when today has none.
+
 ## The Archive System
 
 Archives live at `$OBSIDIAN_VAULT_PATH/_archives/`. Each archive is a timestamped directory containing a full copy of the wiki state at that point.
@@ -70,7 +72,7 @@ When the user wants to snapshot the current state without rebuilding.
 1. Create archive directory: `_archives/YYYY-MM-DDTHH-MM-SSZ/`
 2. Copy all category directories, `index.md`, `log.md`, `.manifest.json`, and `projects/` into the archive
 3. Write `archive-meta.json` with reason `"snapshot"`
-4. Append to `log.md`:
+4. Add this entry to `log.md`:
    ```
    - [TIMESTAMP] ARCHIVE reason="snapshot" pages=87 destination="_archives/2026-04-06T10-30-00Z"
    ```
@@ -90,8 +92,9 @@ Remove all content from the category directories (`concepts/`, `entities/`, `ski
 - `_archives/` (obviously)
 - `.obsidian/` (Obsidian config)
 - `.env` (if present in vault)
+- `.okf-check.toml`, and every path it lists under `frozen`. Other programs write those pages, so a re-ingest does not bring them back
 
-Reset `index.md` to the empty template. Reset `log.md` with just the rebuild entry. Delete `.manifest.json` (it'll be recreated during ingest).
+Reset `index.md` to the empty template from `wiki-setup`. Reset `log.md` to its `# Wiki Log` heading and today's section with just the rebuild entry. Delete `.manifest.json` (it'll be recreated during ingest).
 
 ### Step 3: Rebuild
 
@@ -109,7 +112,7 @@ Each of these will rebuild the manifest as they go.
 
 ### Step 4: Log the rebuild
 
-Append to `log.md`:
+Add this entry to `log.md`:
 ```
 - [TIMESTAMP] REBUILD archived_to="_archives/2026-04-06T10-30-00Z" previous_pages=87
 ```
@@ -144,12 +147,16 @@ Before restoring, archive the current state (reason: `"pre-restore"`) so nothing
 1. Clear the live wiki (same as Mode 2, Step 2)
 2. Copy all content from the chosen archive back into the live wiki directories
 3. Restore `index.md`, `log.md`, and `.manifest.json` from the archive
-4. Append to `log.md`:
+4. Add this entry to `log.md`:
    ```
    - [TIMESTAMP] RESTORE from="_archives/2026-03-15T08-00-00Z" pages_restored=65
    ```
 
-### Step 5: Report
+### Step 5: Check the Format
+
+Run the format check from `llm-wiki` ("Check before you finish"). An archive made before the format changed holds wikilinks and old keys. Convert it with `uv run <plugin root>/scripts/okf/convert.py "$OBSIDIAN_VAULT_PATH"`, then check again.
+
+### Step 6: Report
 
 Tell the user what was restored and suggest running `wiki-lint` to check for any issues with the restored state.
 
