@@ -15,11 +15,11 @@ You are ingesting arbitrary text data into an Obsidian wiki. The source could be
 
 ## Before You Start
 
-1. Read `~/.obsidian-wiki/config` (preferred) or `.env` (fallback) to get `OBSIDIAN_VAULT_PATH` and `OBSIDIAN_LINK_FORMAT` (default: `wikilink`)
+1. Read `~/.obsidian-wiki/config` (preferred) or `.env` (fallback) to get `OBSIDIAN_VAULT_PATH`
 2. Read `.manifest.json` at the vault root — check if this source has been ingested before
 3. Read `index.md` at the vault root to know what already exists
 
-When writing internal links, apply the link format from `llm-wiki/SKILL.md` (Link Format section) using the `OBSIDIAN_LINK_FORMAT` value.
+Read `llm-wiki/SKILL.md` before you write a page. Its Page Template, Links and Special Files sections define the format of everything this skill writes.
 
 If the source path is already in `.manifest.json` and the file hasn't been modified since `ingested_at`, tell the user it's already been ingested. Ask if they want to re-ingest anyway.
 
@@ -116,10 +116,10 @@ Before creating pages:
 Follow the `wiki-ingest` skill's process for creating/updating pages:
 
 - Use correct category directories (`concepts/`, `entities/`, `skills/`, etc.)
-- Add YAML frontmatter with title, category, tags, sources
-- Use `[[wikilinks]]` to connect to existing pages
+- Follow the page format in `llm-wiki`
+- Connect to existing pages with `[Page title](/folder/page.md)` links
 - Attribute claims to their source
-- **Write a `summary:` frontmatter field** on every new page (1–2 sentences, ≤200 characters) answering "what is this page about?" — this is what downstream skills read to avoid opening the page body.
+- **Write a `description:` frontmatter field** on every new page (1–2 sentences, ≤200 characters) answering "what is this page about?" — this is what downstream skills read to avoid opening the page body.
 - **Apply provenance markers** per the convention in `llm-wiki`. Conversation, log, and chat data tend to be high-inference — you're often reading between the turns to extract a coherent claim. Be liberal with `^[inferred]` for synthesized patterns and with `^[ambiguous]` when speakers contradict each other or you're unsure who's right. Write a `provenance:` frontmatter block on each new/updated page.
 
 ## Step 5: Update Manifest and Special Files
@@ -139,12 +139,18 @@ Follow the `wiki-ingest` skill's process for creating/updating pages:
 }
 ```
 
-**`index.md`** and **`log.md`**:
+**`index.md`** — Add a `* [Title](/folder/page.md) - text` line for each new page in its section.
+
+**`log.md`** — Add this entry at the top of today's section, as `llm-wiki` describes:
 ```
 - [TIMESTAMP] DATA_INGEST source="path/to/data" format=FORMAT pages_updated=X pages_created=Y
 ```
 
 **`hot.md`** — Read `$OBSIDIAN_VAULT_PATH/hot.md` (create from the template in `wiki-ingest` if missing). Update **Recent Activity** with the most meaningful thing extracted from this data source — last 3 operations max. Update `updated` timestamp.
+
+## Step 6: Check the Format
+
+Run the format check from `llm-wiki` ("Check before you finish") and fix any failure on a page you wrote.
 
 ## Tips
 
