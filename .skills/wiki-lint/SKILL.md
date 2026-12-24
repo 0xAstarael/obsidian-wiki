@@ -2,7 +2,7 @@
 name: wiki-lint
 description: >
   Audit and maintain the health of the Obsidian wiki. Use this skill when the user wants to check their
-  wiki for issues, find orphaned pages, detect contradictions, identify stale content, fix broken wikilinks,
+  wiki for issues, find orphaned pages, detect contradictions, identify stale content, fix broken links,
   or perform general maintenance on their knowledge base. Also triggers on "clean up the wiki",
   "what needs fixing", "audit my notes", or "wiki health check".
 ---
@@ -18,32 +18,49 @@ You are performing a health check on an Obsidian wiki. Your goal is to find and 
 1. Read `.env` to get `OBSIDIAN_VAULT_PATH`
 2. Read `index.md` for the full page inventory
 3. Read `log.md` for recent activity context
+4. Read `.okf-check.toml` at the vault root if it exists. Paths under `frozen` are not linted and not fixed, by any check below.
 
 ## Lint Checks
 
 Run these checks in order. Report findings as you go.
 
+### 0. Format
+
+Run the checker first. It reports what is out of format, and the checks below use its output. The plugin root is two folders above the `llm-wiki` skill's base directory.
+
+```bash
+uv run <plugin root>/scripts/okf/check.py "$OBSIDIAN_VAULT_PATH" --missing   # format failures, then links to pages that do not exist
+uv run <plugin root>/scripts/okf/check.py "$OBSIDIAN_VAULT_PATH" --links     # source<TAB>line<TAB>target, every link that resolves
+```
+
+**How to check:**
+- Report every failure line as it is printed. The codes are in `scripts/okf/README.md`.
+- `K001` is a wikilink outside code. In this format `[[wikilinks]]` are not links, so it is a format failure.
+- Without a shell or the script, check pages against the rules in `llm-wiki` by grepping frontmatter blocks, and say in the report that the checker did not run.
+
+**How to fix:**
+- Fix each failure on its page as `llm-wiki` describes. Write links as `[Page title](/folder/page.md)`.
+- A format fix does not change `generated`.
+
 ### 1. Orphaned Pages
 
-Find pages with zero incoming wikilinks. These are knowledge islands that nothing connects to.
+Find pages with zero incoming links. These are knowledge islands that nothing connects to.
 
 **How to check:**
 - Glob all `.md` files in the vault
-- For each page, Grep the rest of the vault for `[[page-name]]` references
-- Pages with zero incoming links (except `index.md` and `log.md`) are orphans
+- A page that is never a target in the `--links` output is an orphan. Ignore rows whose source is `index.md`, `log.md`, `hot.md` or `_insights.md`, since those files list pages without connecting them.
+- Leave out the special files themselves, frozen paths, and pages with `status: deprecated`
 
 **How to fix:**
 - Identify which existing pages should link to the orphan
-- Add wikilinks in appropriate sections
+- Add links in appropriate sections
 
-### 2. Broken Wikilinks
+### 2. Links to Missing Pages
 
-Find `[[wikilinks]]` that point to pages that don't exist.
+Find links that point to pages that don't exist. The format allows them, since they can mark a page worth writing, so report them as a warning.
 
 **How to check:**
-- Grep for `\[\[.*?\]\]` across all pages
-- Extract the link targets
-- Check if a corresponding `.md` file exists
+- Take the `M001` lines from `check.py --missing`
 
 **How to fix:**
 - If the target was renamed, update the link
@@ -52,33 +69,34 @@ Find `[[wikilinks]]` that point to pages that don't exist.
 
 ### 3. Missing Frontmatter
 
-Every page should have: title, category, tags, sources, created, updated.
+Every page should have: type, title, description, tags, sources, created, generated.
 
 **How to check:**
-- Grep frontmatter blocks (scope to `^---` at file heads) instead of reading every page in full
+- The checker reports a page with no `type` (`K002`) and one that still has a key of the old format (`K003`)
+- For the other keys, grep frontmatter blocks (scope to `^---` at file heads) instead of reading every page in full
 - Flag pages missing required fields
 
 **How to fix:**
-- Add missing fields with reasonable defaults
+- Add missing fields with reasonable defaults. `type` comes from the page's top folder.
 
-### 3a. Missing Summary (soft warning)
+### 3a. Missing Description (soft warning)
 
-Every page *should* have a `summary:` frontmatter field — 1–2 sentences, ≤200 chars. This is what cheap retrieval (e.g. `wiki-query`'s index-only mode) reads to avoid opening page bodies.
+Every page *should* have a `description:` frontmatter field — 1–2 sentences, ≤200 chars. This is what cheap retrieval (e.g. `wiki-query`'s index-only mode) reads to avoid opening page bodies.
 
 **How to check:**
-- Grep frontmatter for `^summary:` across the vault
+- Grep frontmatter for `^description:` across the vault
 - Flag pages without it, **but as a soft warning, not an error** — older pages predating this field are fine; the check exists to nudge ingest skills into filling it on new writes.
-- Also flag pages whose summary exceeds 200 chars.
+- Also flag pages whose description exceeds 200 chars.
 
 **How to fix:**
-- Re-ingest the page, or manually write a short summary (1–2 sentences of the page's content).
+- Re-ingest the page, or manually write a short description (1–2 sentences of the page's content).
 
 ### 4. Stale Content
 
-Pages whose `updated` timestamp is old relative to their sources.
+Pages whose `generated.at` time is old relative to their sources.
 
 **How to check:**
-- Compare page `updated` timestamps to source file modification times
+- Compare each page's `generated.at` (or `created`, when it has none) to source file modification times. A time of exactly `00:00:00Z` stands for the whole day, so compare the dates only
 - Flag pages where sources have been modified after the page was last updated
 
 ### 5. Contradictions
@@ -99,8 +117,8 @@ Claims that conflict across pages.
 Verify `index.md` matches the actual page inventory.
 
 **How to check:**
-- Compare pages listed in `index.md` to actual files on disk
-- Check that summaries in `index.md` still match page content
+- Compare pages listed in `index.md` to actual files on disk. A page with `status: deprecated` does not need a line.
+- Check that descriptions in `index.md` still match page content
 
 ### 7. Provenance Drift
 
@@ -112,7 +130,7 @@ Check whether pages are being honest about how much of their content is inferred
 - Apply these thresholds:
   - **AMBIGUOUS > 15%**: flag as "speculation-heavy" — even 1-in-7 claims being genuinely uncertain is a signal the page needs tighter sourcing or should be moved to `synthesis/`
   - **INFERRED > 40% with no `sources:` in frontmatter**: flag as "unsourced synthesis" — the page is making connections but has nothing to cite
-  - **Hub pages** (top 10 by incoming wikilink count) with INFERRED > 20%: flag as "high-traffic page with questionable provenance" — errors on hub pages propagate to every page that links to them
+  - **Hub pages** (top 10 by incoming link count) with INFERRED > 20%: flag as "high-traffic page with questionable provenance" — errors on hub pages propagate to every page that links to them
   - **Drift**: if the page has a `provenance:` frontmatter block, flag it when any field is more than 0.20 off from the recomputed value
 - **Skip** pages with no `provenance:` frontmatter and no markers — treated as fully extracted by convention
 
@@ -129,7 +147,7 @@ Checks whether pages that share a tag are actually linked to each other. Tags im
 **How to check:**
 - For each tag that appears on ≥ 5 pages:
   - `n` = count of pages with this tag
-  - `actual_links` = count of wikilinks between any two pages in this tag group (check both directions)
+  - `actual_links` = count of `--links` rows between any two pages in this tag group (check both directions)
   - `cohesion = actual_links / (n × (n−1) / 2)`
 - Flag any tag group where cohesion < 0.15 and n ≥ 5
 
@@ -162,21 +180,21 @@ Find pages in `misc/` that have accumulated enough project affinity to be promot
 - Flag pages where any single project's score ≥ 3
 
 **How to fix:**
-- Run the `cross-linker` skill first if affinity scores look stale (e.g., `affinity: {}` on a page with many wikilinks)
-- To promote: move the page to `projects/<project-name>/references/` (or another appropriate category), update its `category` frontmatter, remove `promotion_status`, and grep the vault for backlinks to update them
+- Run the `cross-linker` skill first if affinity scores look stale (e.g., `affinity: {}` on a page with many links)
+- To promote: move the page to `projects/<project-name>/references/` (or another appropriate category), set its `type` to match the new top folder, and remove `promotion_status`. Update every link that `check.py --links-to misc/<slug>.md` lists. Leave a short page at the old path with `status: deprecated` and `superseded_by: /<new path>.md`
 
 ### 11. Synthesis Gaps
 
 Identify high-value synthesis opportunities the wiki is missing — concept pairs that co-occur across many pages but have no `synthesis/` page connecting them.
 
 **How to check:**
-- List all pages in `synthesis/` — collect the concept pairs each one already covers (from its `[[wikilinks]]` or title)
+- List all pages in `synthesis/` — collect the concept pairs each one already covers (from its links or title)
 - Pick 10-15 frequently linked concepts from `concepts/` and `entities/`
-- For each pair, run a quick grep to count pages that link to both:
+- For each pair, count the pages that link to both:
   ```bash
-  grep -rl "\[\[ConceptA\]\]" "$OBSIDIAN_VAULT_PATH" --include="*.md" > /tmp/a.txt
-  grep -rl "\[\[ConceptB\]\]" "$OBSIDIAN_VAULT_PATH" --include="*.md" > /tmp/b.txt
-  comm -12 <(sort /tmp/a.txt) <(sort /tmp/b.txt) | wc -l
+  uv run <plugin root>/scripts/okf/check.py "$OBSIDIAN_VAULT_PATH" --links > /tmp/links.tsv
+  sources() { awk -F'\t' -v t="$1" '$3 == t && $1 !~ /^(index|log|hot|_insights)\.md$/ {print $1}' /tmp/links.tsv | sort -u; }
+  comm -12 <(sources concepts/concept-a.md) <(sources concepts/concept-b.md) | wc -l
   ```
 - Flag pairs with co-occurrence ≥ 3 that have no existing synthesis page
 
@@ -190,17 +208,20 @@ Report findings as a structured list:
 ```markdown
 ## Wiki Health Report
 
+### Format Failures (N found)
+- `concepts/foo.md:12` — K001 wikilink outside code
+
 ### Orphaned Pages (N found)
 - `concepts/foo.md` — no incoming links
 
-### Broken Wikilinks (N found)
-- `entities/bar.md:15` — links to [[nonexistent-page]]
+### Links to Missing Pages (N found)
+- `entities/bar.md:15` — links to `/concepts/nonexistent-page.md`
 
 ### Missing Frontmatter (N found)
 - `skills/baz.md` — missing: tags, sources
 
 ### Stale Content (N found)
-- `references/paper-x.md` — source modified 2024-03-10, page last updated 2024-01-05
+- `references/paper-x.md` — source modified 2024-03-10, page last written 2024-01-05
 
 ### Contradictions (N found)
 - `concepts/scaling.md` claims "X" but `synthesis/efficiency.md` claims "not X"
@@ -208,9 +229,9 @@ Report findings as a structured list:
 ### Index Issues (N found)
 - `concepts/new-page.md` exists on disk but not in index.md
 
-### Missing Summary (N found — soft)
-- `concepts/foo.md` — no `summary:` field
-- `entities/bar.md` — summary exceeds 200 chars
+### Missing Description (N found — soft)
+- `concepts/foo.md` — no `description:` field
+- `entities/bar.md` — description exceeds 200 chars
 
 ### Provenance Issues (N found)
 - `concepts/scaling.md` — AMBIGUOUS > 15%: 22% of claims are ambiguous (re-source or move to synthesis/)
@@ -239,15 +260,15 @@ Concept pairs that co-occur frequently but have no synthesis page:
 
 | Pair | Co-occurrence | Suggested Action |
 |---|---|---|
-| [[Caching]] × [[Consistency]] | 5 pages | Run `/wiki-synthesize` |
-| [[Testing]] × [[Observability]] | 3 pages | Run `/wiki-synthesize` |
+| Caching × Consistency | 5 pages | Run `/wiki-synthesize` |
+| Testing × Observability | 3 pages | Run `/wiki-synthesize` |
 ```
 
 ## After Linting
 
-Append to `log.md`:
+Add this entry at the top of today's section in `log.md`, as `llm-wiki` describes:
 ```
-- [TIMESTAMP] LINT issues_found=N orphans=X broken_links=Y stale=Z contradictions=W prov_issues=P missing_summary=S fragmented_clusters=F visibility_issues=V promotion_candidates=C synthesis_gaps=G
+- [TIMESTAMP] LINT issues_found=N format_failures=K orphans=X broken_links=Y stale=Z contradictions=W prov_issues=P missing_description=S fragmented_clusters=F visibility_issues=V promotion_candidates=C synthesis_gaps=G
 ```
 
-Offer to fix issues automatically or let the user decide which to address.
+Offer to fix issues automatically or let the user decide which to address. After any fix, run the checker again ("Check before you finish" in `llm-wiki`).

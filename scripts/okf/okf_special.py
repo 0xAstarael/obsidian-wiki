@@ -15,7 +15,7 @@ from okf_links import LinkRow, PageIndex, code_ranges, convert_links, find_wikil
 INDEX_ENTRY = re.compile(r"^\* \[[^\]]+\]\([^)\s]+\)( - .*)?$")
 INDEX_FRONTMATTER = """okf_version: "0.3"
 title: Wiki Index
-description: "Yunke's personal knowledge base. Projects, concepts, entities, skills, references, synthesis and the journal."
+description: "The pages of this wiki, by section."
 """
 LINKED_ITEM = re.compile(r"^[-*] (\[[^\]]+\]\([^)\s]+\))\s*(?:[—–:-](?:\s+|$))?(.*)$")
 LOG_ENTRY = re.compile(r"^[-*] \[(\d{4}-\d{2}-\d{2})([^\]]*)")

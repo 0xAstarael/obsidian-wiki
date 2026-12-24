@@ -8,7 +8,7 @@ def test_index(vault):
     text = ("---\ntitle: Wiki Index\n---\n\n# Wiki Index\n\n*This index is automatically maintained. Last updated: 2026-12-19*\n\n"
             "## Concepts\n\n- [[concepts/a]] — first thing ( #x)\n\n## Projects\n\n- [[projects/p/p|The project]]: see [[concepts/a]]\n")
     out = convert_index(text, PageIndex.build(root, load_config(root))).text
-    assert out.startswith('---\nokf_version: "0.3"\ntitle: Wiki Index\ndescription: "Yunke\'s personal knowledge base.')
+    assert out.startswith('---\nokf_version: "0.3"\ntitle: Wiki Index\ndescription: "The pages of this wiki, by section.')
     assert "# Concepts\n\n* [Alpha](/concepts/a.md) - first thing ( #x)\n" in out
     assert "# Projects\n\n* [The project](/projects/p/p.md) - see [Alpha](/concepts/a.md)\n" in out
     assert "## " not in out and "[[" not in out and "automatically maintained" not in out

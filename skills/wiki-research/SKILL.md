@@ -13,12 +13,12 @@ You are running an autonomous research loop on a topic, synthesizing what you fi
 
 ## Before You Start
 
-1. Read `~/.obsidian-wiki/config` (preferred) or `.env` (fallback) to get `OBSIDIAN_VAULT_PATH` and `OBSIDIAN_LINK_FORMAT` (default: `wikilink`)
+1. Read `~/.obsidian-wiki/config` (preferred) or `.env` (fallback) to get `OBSIDIAN_VAULT_PATH`
 2. Read `$OBSIDIAN_VAULT_PATH/index.md` to understand what's already in the wiki — don't re-research things the wiki covers well
 3. Read `$OBSIDIAN_VAULT_PATH/hot.md` if it exists — it surfaces recent context
 4. Check `$OBSIDIAN_VAULT_PATH/references/research-config.md` if it exists — it may define source preferences, domains to skip, or confidence rules for this vault
 
-When writing internal links in generated pages, apply the link format from `llm-wiki/SKILL.md` (Link Format section) using the `OBSIDIAN_LINK_FORMAT` value.
+Read `llm-wiki/SKILL.md` before you write a page. Its Page Template, Links and Special Files sections define the format of everything this skill writes.
 
 Confirm the research topic with the user if it's ambiguous. Then proceed.
 
@@ -76,23 +76,23 @@ If contradictions are minor or the topic feels well-covered after Round 2, skip 
 
 Organize all findings into wiki pages across four output areas:
 
-### 1. sources/ — One page per major reference
+### 1. references/ — One page per major reference
 
 For each significant source (typically 4-8 pages total):
 
 ```yaml
 ---
+type: Reference
 title: >-
   <Source title>
-category: references
+description: >-
+  <1-2 sentences describing what this source covers, ≤200 chars>
 tags: [<2-4 domain tags>]
 sources:
-  - "<URL>"
+  - resource: "<URL>"
 source_url: "<URL>"
-created: <ISO-8601 timestamp>
-updated: <ISO-8601 timestamp>
-summary: >-
-  <1-2 sentences describing what this source covers, ≤200 chars>
+created: YYYY-MM-DD
+generated: { by: "<agent>/<model id>", at: "TIMESTAMP" }
 provenance:
   extracted: 0.X
   inferred: 0.X
@@ -120,15 +120,17 @@ The primary output: a structured synthesis of everything found.
 
 ```yaml
 ---
+type: Synthesis
 title: >-
   Research: <Topic>
-category: synthesis
+description: >-
+  Synthesis of <N>-round research on <topic>. Covers <core findings>. <≤200 chars in all>
 tags: [<3-5 domain tags>, research]
-sources: [<list of source URLs or page paths>]
-created: <ISO-8601 timestamp>
-updated: <ISO-8601 timestamp>
-summary: >-
-  Synthesis of <N>-round research on <topic>. Covers <core findings in ≤200 chars>.
+sources:
+  - resource: "<source URL>"
+  - resource: /references/<source-page>.md
+created: YYYY-MM-DD
+generated: { by: "<agent>/<model id>", at: "TIMESTAMP" }
 provenance:
   extracted: 0.X
   inferred: 0.X
@@ -141,7 +143,7 @@ provenance:
 <2-4 sentence executive summary of what the research found>
 
 ## Key Findings
-<Bulleted list of the most important claims, each with a [[source page]] citation>
+<Bulleted list of the most important claims, each with a [source page](/references/source-page.md) citation>
 
 ## Core Concepts
 <Links to concept pages created, with one-line descriptions>
@@ -182,9 +184,9 @@ Check `index.md` for existing pages on the same topics — merge into existing p
 }
 ```
 
-**`index.md`** — Add all new pages under their respective sections.
+**`index.md`** — Add a `* [Title](/folder/page.md) - text` line for each new page under its section. The synthesis page's file name has spaces, so its links use `%20`: `/synthesis/Research:%20<Topic>.md`.
 
-**`log.md`** — Append:
+**`log.md`** — Add this entry at the top of today's section, as `llm-wiki` describes:
 ```
 - [TIMESTAMP] WIKI_RESEARCH topic="<topic>" rounds=N sources_fetched=N pages_created=M
 ```
@@ -200,3 +202,4 @@ Check `index.md` for existing pages on the same topics — merge into existing p
 - [ ] Contradictions flagged in synthesis page
 - [ ] All pages cross-linked
 - [ ] `index.md`, `log.md`, `hot.md`, `.manifest.json` updated
+- [ ] Run the format check from `llm-wiki` ("Check before you finish") and fix any failure on a page you wrote.

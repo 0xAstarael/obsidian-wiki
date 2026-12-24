@@ -1,6 +1,6 @@
 # Obsidian Wiki — Agent Context
 
-A **skill-based framework** for building and maintaining an Obsidian knowledge base. No scripts or dependencies — everything is markdown instructions that you execute directly.
+A **skill-based framework** for building and maintaining an Obsidian knowledge base. Everything is markdown instructions that you execute directly, except the format checker in `scripts/okf/`, which needs `uv`.
 
 ## Configuration
 
@@ -36,7 +36,7 @@ $OBSIDIAN_VAULT_PATH/
     └── <project-name>.md   # One page per project synced via wiki-update
 ```
 
-Every wiki page has required frontmatter: `title`, `category`, `tags`, `sources`, `created`, `updated`. Pages connect via internal links — `[[wikilinks]]` by default, or standard Markdown links when `OBSIDIAN_LINK_FORMAT=markdown` is set in config.
+Every wiki page has frontmatter with a required `type`, plus `title`, `description`, `tags`, `sources`, `created` and `generated`. Pages connect with standard markdown links that start at the vault root, such as `[Page](/concepts/page.md)`. The format is Open Knowledge Format v0.3, and the `llm-wiki` skill defines it.
 
 ## Skill Routing
 
@@ -86,9 +86,9 @@ On repeat runs, it checks `last_commit_synced` in `.manifest.json` and only proc
 ### wiki-query (read from wiki)
 
 1. Read `~/.obsidian-wiki/config` to get `OBSIDIAN_VAULT_PATH`
-2. Scan titles, tags, and `summary:` frontmatter fields first (cheap pass)
+2. Scan titles, tags, and `description:` frontmatter fields first (cheap pass)
 3. Only open page bodies when the index pass can't answer
-4. Return a synthesized answer with `[[wikilink]]` citations
+4. Return a synthesized answer with markdown links to the pages it cites
 
 ## Visibility Tags (optional)
 
@@ -111,8 +111,8 @@ See `wiki-query` and `wiki-export` skills for how the filter is applied.
 
 - **Compile, don't retrieve.** The wiki is pre-compiled knowledge. Update existing pages — don't append or duplicate.
 - **Track everything.** Update `.manifest.json` after ingesting, `index.md`, `log.md`, and `hot.md` after any write operation.
-- **Connect with `[[wikilinks]]`.** Every page should link to related pages. This is what makes it a knowledge graph, not a folder of files.
-- **Frontmatter is required.** Every wiki page needs: `title`, `category`, `tags`, `sources`, `created`, `updated`.
+- **Connect with markdown links.** Every page should link to related pages. This is what makes it a knowledge graph, not a folder of files.
+- **Frontmatter is required.** Every wiki page needs a `type`, plus `title`, `description`, `tags`, `sources`, `created` and `generated`.
 - **Single source of truth.** Visibility tags shape how content is surfaced — they don't duplicate or separate it.
 - **Keep context warm.** `hot.md` is a ~500-word semantic snapshot of recent activity. Every write skill updates it so the next session can pick up where the last one left off without crawling the full vault.
 

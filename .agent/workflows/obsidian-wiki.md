@@ -3,7 +3,7 @@ name: obsidian-wiki
 description: Obsidian wiki workflows — query, update, ingest, lint, status.
 commands:
   - name: wiki-query
-    description: Answer questions from the compiled Obsidian wiki with [[wikilink]] citations.
+    description: Answer questions from the compiled Obsidian wiki with links to the pages it cites.
     skill: .skills/wiki-query/SKILL.md
   - name: wiki-update
     description: Sync the current project's knowledge into the Obsidian wiki.
@@ -24,6 +24,6 @@ commands:
 Each command above maps to a `SKILL.md` in `.skills/`. When a user invokes one
 of these commands, read the mapped skill file and follow its instructions
 exactly. The skills handle vault path resolution, manifest tracking, and
-`[[wikilink]]` connectivity on their own.
+links between pages on their own.
 
 For the full routing table (all 15+ skills), see `AGENTS.md` at the repo root.

@@ -28,6 +28,8 @@ The canonical tag vocabulary lives at `$OBSIDIAN_VAULT_PATH/_meta/taxonomy.md`. 
 - **Rules** — max 5 tags per page, lowercase/hyphenated, prefer broad over narrow
 - **Migration guide** — specific renames for known inconsistencies
 
+The file is a wiki page like any other, so it has frontmatter with `type: Reference`. The `llm-wiki` skill defines the format.
+
 **Always read this file before tagging.** It's the source of truth.
 
 ## Reserved System Tags
@@ -58,6 +60,7 @@ When the user wants to see the current state of tags:
 ```
 Glob: $VAULT_PATH/**/*.md (excluding _archives/, .obsidian/, _meta/)
 Extract: tags field from YAML frontmatter
+Skip: paths under `frozen` in .okf-check.toml, if the file exists
 ```
 
 ### Step 2: Build a tag frequency table
@@ -118,7 +121,7 @@ For each page with non-canonical tags:
 1. Read the page
 2. Replace alias tags with their canonical form from the taxonomy
 3. If page has > 5 tags, suggest which to drop (keep the most specific/relevant ones)
-4. Write the updated frontmatter
+4. Edit only the `tags` lines. A retag does not touch `generated`, because tags are not content
 
 **Example:**
 
@@ -168,7 +171,7 @@ When the user wants to add a tag to the vocabulary:
 
 ## After Any Tag Operation
 
-Append to `log.md`:
+Add this entry at the top of today's section in `log.md`, as `llm-wiki` describes:
 
 ```
 - [TIMESTAMP] TAG_AUDIT tags_normalized=N unknown_tags=M pages_modified=P

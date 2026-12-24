@@ -46,41 +46,42 @@ mkdir -p "$OBSIDIAN_VAULT_PATH"/{concepts,entities,skills,references,synthesis,j
 
 ## Step 3: Create Special Files
 
+These files, and every page in the vault, follow the format in `llm-wiki`.
+
 ### index.md
 
 ```markdown
 ---
+okf_version: "0.3"
 title: Wiki Index
+description: "One sentence saying what this wiki holds."
 ---
 
-# Wiki Index
-
-*This index is automatically maintained. Last updated: TIMESTAMP*
-
-## Concepts
+# Concepts
 
 *No pages yet. Use `wiki-ingest` to add your first source.*
 
-## Entities
+# Entities
 
-## Skills
+# Skills
 
-## References
+# References
 
-## Synthesis
+# Synthesis
 
-## Journal
+# Projects
+
+# Journal
 ```
 
 ### log.md
 
-```markdown
----
-title: Wiki Log
----
+No frontmatter. `YYYY-MM-DD` is today's date in UTC.
 
+```markdown
 # Wiki Log
 
+## YYYY-MM-DD
 - [TIMESTAMP] INIT vault_path="OBSIDIAN_VAULT_PATH" categories=concepts,entities,skills,references,synthesis,journal
 ```
 
@@ -113,9 +114,20 @@ updated: TIMESTAMP
 *None yet.*
 ```
 
+### .okf-check.toml
+
+The format checker reads this file. Copy it from `scripts/okf/okf-check.example.toml` in the plugin root, two folders above this skill's base directory, and set these values:
+
+```toml
+frozen = ["_raw/", "_archives/"]
+no_type = ["hot.md"]
+```
+
+`frozen` paths are never converted, checked or written by the wiki skills. Add a folder here when another program writes its pages.
+
 ## Step 4: Create .obsidian Configuration
 
-Create minimal Obsidian config for a good out-of-box experience:
+Create minimal Obsidian config for a good out-of-box experience. If a file exists already, add the missing keys and keep the rest. The two link settings make links that the user adds by hand in Obsidian markdown links.
 
 ### .obsidian/app.json
 ```json
@@ -123,7 +135,9 @@ Create minimal Obsidian config for a good out-of-box experience:
   "strictLineBreaks": false,
   "showFrontmatter": false,
   "defaultViewMode": "preview",
-  "livePreview": true
+  "livePreview": true,
+  "useMarkdownLinks": true,
+  "newLinkFormat": "relative"
 }
 ```
 
@@ -150,6 +164,9 @@ Run a quick sanity check:
 - [ ] `index.md` exists at vault root
 - [ ] `log.md` exists at vault root
 - [ ] `hot.md` exists at vault root
+- [ ] `.okf-check.toml` exists at vault root
+- [ ] `.obsidian/app.json` has `useMarkdownLinks` and `newLinkFormat` set
+- [ ] The format check from `llm-wiki` ("Check before you finish") exits 0
 - [ ] `.env` has `OBSIDIAN_VAULT_PATH` set
 - [ ] `.obsidian/` directory exists
 - [ ] Source directories (if configured) exist and are readable

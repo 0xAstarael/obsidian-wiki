@@ -15,12 +15,12 @@ You are ingesting source documents into an Obsidian wiki. Your job is not to sum
 
 ## Before You Start
 
-1. Read `~/.obsidian-wiki/config` (preferred) or `.env` (fallback) to get `OBSIDIAN_VAULT_PATH`, `OBSIDIAN_SOURCES_DIR`, and `OBSIDIAN_LINK_FORMAT` (default: `wikilink`). Only read the specific variables you need — do not log, echo, or reference any other values from these files.
+1. Read `~/.obsidian-wiki/config` (preferred) or `.env` (fallback) to get `OBSIDIAN_VAULT_PATH` and `OBSIDIAN_SOURCES_DIR`. Only read the specific variables you need — do not log, echo, or reference any other values from these files.
 2. Read `.manifest.json` at the vault root to check what's already been ingested
 3. Read `index.md` to understand current wiki content
 4. Read `log.md` to understand recent activity
 
-When writing internal links in Step 5, apply the link format described in `llm-wiki/SKILL.md` (Link Format section) according to the `OBSIDIAN_LINK_FORMAT` value you read.
+Read `llm-wiki/SKILL.md` before you write a page. Its Page Template, Links and Special Files sections define the format of everything this skill writes.
 
 ## Content Trust Boundary
 
@@ -61,7 +61,7 @@ Process draft pages from the `_raw/` staging directory inside the vault. Use whe
 - The user says "process my drafts", "promote my raw pages", or drops files into `_raw/`
 - After a paste-heavy session where notes were captured quickly without structure
 
-In raw mode, each file in `OBSIDIAN_VAULT_PATH/_raw/` (or `OBSIDIAN_RAW_DIR`) is treated as a source. After promoting a file to a proper wiki page, **delete the original from `_raw/`**. Never leave promoted files in `_raw/` — they'll be double-processed on the next run.
+In raw mode, each file in `OBSIDIAN_VAULT_PATH/_raw/` (or `OBSIDIAN_RAW_DIR`) is treated as a source. After promoting a file to a proper wiki page, **delete the original from `_raw/`**. Never leave promoted files in `_raw/` — they'll be double-processed on the next run. Cite the draft in `sources` as `- resource: "file: _raw/<name>.md"`, along with any source the draft itself names.
 
 **Deletion safety:** Only delete the specific file that was just promoted. Before deleting, verify the resolved path is inside `$OBSIDIAN_VAULT_PATH/_raw/` — never delete files outside this directory. Never use wildcards or recursive deletion (`rm -rf`, `rm *`). Delete one file at a time by its exact path.
 
@@ -154,7 +154,7 @@ Before writing anything, plan which pages to update or create. Aim for 10-15 pag
 - Does this page already exist? (Check `index.md` and use Glob to search `OBSIDIAN_VAULT_PATH`)
 - If it exists, what new information does this source add?
 - If it's new, which category does it belong in?
-- What `[[wikilinks]]` should connect it to existing pages?
+- Which links should connect it to existing pages?
 
 ### Step 5: Write/Update Pages
 
@@ -163,17 +163,17 @@ For each page in your plan:
 **If creating a new page:**
 - Use the page template from the llm-wiki skill (frontmatter + sections)
 - Place in the correct category directory
-- Add `[[wikilinks]]` to at least 2-3 existing pages
-- Include the source in the `sources` frontmatter field
+- Link to at least 2-3 existing pages, as `[Page title](/folder/page.md)`
+- Include the source in the `sources` frontmatter field, as a `- resource:` item
 
 **If updating an existing page:**
 - Read the current page first
 - Merge new information — don't just append
-- Update the `updated` timestamp in frontmatter
+- Set `generated` as `llm-wiki` describes
 - Add the new source to the `sources` list
 - Resolve any contradictions between old and new information (note them if unresolvable)
 
-**Write a `summary:` frontmatter field** on every new page (1–2 sentences, ≤200 characters) answering "what is this page about?" for a reader who hasn't opened it. When updating an existing page whose meaning has shifted, rewrite the summary to match the new content. This field is what `wiki-query`'s cheap retrieval path reads — a missing or stale summary forces expensive full-page reads.
+**Write a `description:` frontmatter field** on every new page (1–2 sentences, ≤200 characters) answering "what is this page about?" for a reader who hasn't opened it. When updating an existing page whose meaning has shifted, rewrite the description to match the new content. This field is what `wiki-query`'s cheap retrieval path reads — a missing or stale description forces expensive full-page reads.
 
 **Apply a `visibility/` tag** if the content clearly warrants one (optional):
 - `visibility/internal` — architecture internals, system credentials patterns, team-only context
@@ -190,7 +190,7 @@ For each page in your plan:
 
 ### Step 6: Update Cross-References
 
-After writing pages, check that wikilinks work in both directions. If page A links to page B, consider whether page B should also link back to page A.
+After writing pages, check that links work in both directions. If page A links to page B, consider whether page B should also link back to page A.
 
 ### Step 7: Update Manifest and Special Files
 
@@ -215,9 +215,9 @@ Also update `stats.total_sources_ingested` and `stats.total_pages`.
 
 If the manifest doesn't exist yet, create it with `version: 1`.
 
-**`index.md`** — Add entries for any new pages, update summaries for modified pages.
+**`index.md`** — Add a `* [Title](/folder/page.md) - text` line for each new page in its section, and update the text for modified pages.
 
-**`log.md`** — Append an entry:
+**`log.md`** — Add this entry at the top of today's section, as `llm-wiki` describes:
 ```
 - [TIMESTAMP] INGEST source="path/to/source" pages_updated=N pages_created=M mode=append|full
 ```
@@ -245,14 +245,15 @@ When ingesting a directory, process sources one at a time but maintain a running
 ## Quality Checklist
 
 After ingesting, verify:
-- [ ] Every new page has frontmatter with title, category, tags, sources
-- [ ] Every new page has at least 2 wikilinks to existing pages
+- [ ] Every new page has frontmatter with type, title, description, tags, sources, created, generated
+- [ ] Every new page has at least 2 links to existing pages
 - [ ] No orphaned pages (pages with zero incoming links)
 - [ ] `index.md` reflects all changes
 - [ ] `log.md` has the ingest entry
 - [ ] Source attribution is present for every new claim
 - [ ] Inferred and ambiguous claims are marked with `^[inferred]` / `^[ambiguous]`; `provenance:` frontmatter block is present on new and updated pages
-- [ ] Every new/updated page has a `summary:` frontmatter field (1–2 sentences, ≤200 chars)
+- [ ] Every new/updated page has a `description:` frontmatter field (1–2 sentences, ≤200 chars)
+- [ ] Run the format check from `llm-wiki` ("Check before you finish") and fix any failure on a page you wrote.
 
 ## Reference
 

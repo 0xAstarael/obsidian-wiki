@@ -129,6 +129,8 @@ For Codex history specifically, also compute:
 
 Include this in the Overview section as `Page visibility: N public · M internal · K pii`. Skip the line if all pages are untagged (fully public vault).
 
+**Page age:** when the report needs a page's age, read `generated.at` in its frontmatter, with `created` as the fallback.
+
 Present a clear summary:
 
 ```markdown
@@ -193,7 +195,7 @@ Where the delta report tells the user what's pending, insights mode tells them w
 
 ### What to compute
 
-**First, build the wikilink graph.** Glob all `.md` pages, extract every `[[wikilink]]`, and build:
+**First, build the link graph.** Run `check.py VAULT --links` (see "Check before you finish" in `llm-wiki`). It prints one `source<TAB>line<TAB>target` row per link. Without a shell or the script, grep all `.md` pages for `](/`. Leave out rows whose source is `index.md`, `log.md`, `hot.md` or `_insights.md`, and count each source and target pair once. Leave out paths under `frozen` in `.okf-check.toml`, because the checker does not list links written there. Leave out pages with `status: deprecated` too. Then build:
 - `incoming[page]` = count of other pages that link to this page
 - `outgoing[page]` = count of pages this page links out to
 - `tags[page]` = set of tags from frontmatter
@@ -218,13 +220,13 @@ You'll reuse this graph across all sections below.
 
 3. **Tag cluster cohesion.** For each tag with ≥ 5 pages, score how tightly the pages within it are interconnected:
    - `n` = number of pages sharing this tag
-   - `actual_links` = number of wikilinks between any two pages in this tag group
+   - `actual_links` = number of links between any two pages in this tag group
    - `cohesion = actual_links / (n × (n−1) / 2)` — ratio of actual links to maximum possible
    - **Fragmented clusters** (cohesion < 0.15, n ≥ 5): these pages share a topic but aren't woven together. Surface them as cross-linker targets.
    - Show top 5 tags by cohesion (strongest clusters) and bottom 5 (most fragmented)
 
-4. **Surprising connections.** Cross-category wikilinks that are non-obvious — scored by how unexpected they are:
-   - Score each wikilink that crosses category boundaries (e.g., `concepts/` → `entities/`, `skills/` → `synthesis/`):
+4. **Surprising connections.** Cross-category links that are non-obvious — scored by how unexpected they are:
+   - Score each link that crosses category boundaries (e.g., `concepts/` → `entities/`, `skills/` → `synthesis/`):
      - **+3** if the linking page or claim is marked `^[ambiguous]` (uncertain connection, worth reviewing)
      - **+2** if the linking page is marked `^[inferred]` (synthesized, not directly stated)
      - **+2** if the categories are in different knowledge layers (e.g., `concepts` ↔ `entities` more surprising than `concepts` ↔ `concepts`)
@@ -237,7 +239,7 @@ You'll reuse this graph across all sections below.
 
 7. **Graph delta since last run.** Compare the current link graph to the snapshot stored in the previous `_insights.md`:
    - Read the `<!-- GRAPH_SNAPSHOT: ... -->` line at the bottom of the previous `_insights.md` (if it exists) — it contains a compact JSON edge list
-   - Compute: new pages added, pages removed, new wikilinks created, wikilinks removed
+   - Compute: new pages added, pages removed, new links created, links removed
    - Flag: pages that were isolated last run but now have incoming links ("newly connected: X, Y")
    - Flag: pages that lost incoming links since last run ("link target may have been renamed: A, B")
    - If no previous snapshot exists, skip this section
@@ -253,21 +255,32 @@ You'll reuse this graph across all sections below.
 
 ### Output
 
-Write the result to `_insights.md` at the vault root. Overwrite freely — it's regenerable. At the very end, embed a compact graph snapshot as an HTML comment so the next run can diff against it.
+Write the result to `_insights.md` at the vault root. Overwrite freely — it's regenerable. At the very end, embed a compact graph snapshot as an HTML comment so the next run can diff against it. The snapshot's page ids are paths without `.md`, and each edge is one string, `source > target`. Do not nest arrays there, because the checker reads two opening brackets as a wikilink.
 
 ```markdown
+---
+type: Synthesis
+title: Wiki Insights
+description: Hubs, bridges, clusters and dead ends in the wiki's link graph.
+tags: [wiki-insights]
+sources:
+  - resource: "the wiki's link graph, from check.py --links"
+created: YYYY-MM-DD
+generated: { by: "<agent>/<model id>", at: "TIMESTAMP" }
+---
+
 # Wiki Insights — <TIMESTAMP>
 
 ## Anchor Pages (top 10 hubs)
 | Page | Incoming | Outgoing | Note |
 |---|---|---|---|
-| [[concepts/transformer-architecture]] | 23 | 8 | connector hub |
-| [[entities/andrej-karpathy]] | 17 | 0 | sink hub — cross-linker candidate |
+| [Transformer architecture](/concepts/transformer-architecture.md) | 23 | 8 | connector hub |
+| [Andrej Karpathy](/entities/andrej-karpathy.md) | 17 | 0 | sink hub — cross-linker candidate |
 
 ## Bridge Pages (top 5)
 | Page | Bridges | Cross-cluster pairs |
 |---|---|---|
-| [[concepts/exponential-growth]] | #ml ↔ #economics | 4 pairs |
+| [Exponential growth](/concepts/exponential-growth.md) | #ml ↔ #economics | 4 pairs |
 
 ## Tag Cluster Cohesion
 ### Most cohesive (well-linked)
@@ -276,21 +289,21 @@ Write the result to `_insights.md` at the vault root. Overwrite freely — it's 
 - **#systems** — 7 pages, cohesion 0.06 ⚠️ run cross-linker on this tag
 
 ## Surprising Connections (top 5)
-- [[concepts/scaling-laws]] → [[entities/gordon-moore]] — score 5
+- [Scaling laws](/concepts/scaling-laws.md) → [Gordon Moore](/entities/gordon-moore.md) — score 5
   - Reason: cross-layer (concepts ↔ entities), marked ^[inferred]
 - ...
 
 ## Orphan-Adjacent (dead-ends near hubs)
-- [[concepts/foo]] — linked from 3 hubs, 0 outbound links
+- [Foo](/concepts/foo.md) — linked from 3 hubs, 0 outbound links
 
 ## Rough Clusters
 - **#ml** — transformer-architecture, attention-mechanism, scaling-laws
 - **#systems** — distributed-consensus, raft, paxos
 
 ## Graph Delta Since Last Run
-- +3 new pages, +11 new wikilinks
-- Newly connected: [[concepts/bar]], [[entities/baz]]
-- Lost incoming links: [[references/old-paper]] (target may have been renamed)
+- +3 new pages, +11 new links
+- Newly connected: [Bar](/concepts/bar.md), [Baz](/entities/baz.md)
+- Lost incoming links: [Old paper](/references/old-paper.md) (target may have been renamed)
 
 ## Questions Worth Asking
 1. Resolve: What is the exact relationship between `scaling-laws` and `moore's-law`? (^[ambiguous] claim)
@@ -298,10 +311,10 @@ Write the result to `_insights.md` at the vault root. Overwrite freely — it's 
 3. Link: `references/foo.md` has no incoming links — what should reference it?
 4. Audit: Should tag `#systems` be split? (cohesion 0.06, 7 pages)
 
-<!-- GRAPH_SNAPSHOT: {"nodes":["concepts/foo","entities/bar"],"edges":[["concepts/foo","entities/bar"]]} -->
+<!-- GRAPH_SNAPSHOT: {"nodes":["concepts/foo","entities/bar"],"edges":["concepts/foo > entities/bar"]} -->
 ```
 
-After writing the file, append to `log.md`:
+After writing the file, run the format check from `llm-wiki` ("Check before you finish"). Then add this entry at the top of today's section in `log.md`, as `llm-wiki` describes:
 ```
 - [TIMESTAMP] STATUS_INSIGHTS anchors=10 bridges=N cohesion_checked=T surprising=5 questions=7 delta="+N pages +M links"
 ```

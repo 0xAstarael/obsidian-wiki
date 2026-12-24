@@ -10,7 +10,7 @@ description: >
 
 # Wiki Export — Knowledge Graph Export
 
-You are exporting the wiki's wikilink graph to structured formats so it can be used in external tools (Gephi, Neo4j, custom scripts, browser visualization).
+You are exporting the wiki's link graph to structured formats so it can be used in external tools (Gephi, Neo4j, custom scripts, browser visualization).
 
 ## Before You Start
 
@@ -32,22 +32,23 @@ Pages with no `visibility/` tag, or tagged `visibility/public`, are always inclu
 
 ## Step 1: Build the Node and Edge Lists
 
-Glob all `.md` files in the vault (excluding `_archives/`, `_raw/`, `.obsidian/`, `index.md`, `log.md`, `_insights.md`). In filtered mode, also skip pages whose tags contain `visibility/internal` or `visibility/pii`.
+Glob all `.md` files in the vault (excluding `_archives/`, `_raw/`, `.obsidian/`, `index.md`, `log.md`, `_insights.md`). Leave out paths under `frozen` in `.okf-check.toml`, because the checker does not list links written there. Say in the summary how many pages that skipped. In filtered mode, also skip pages whose tags contain `visibility/internal` or `visibility/pii`.
 
 For each page, extract from frontmatter:
 - `id` — relative path from vault root, without `.md` extension (e.g. `concepts/transformers`)
 - `label` — `title` field from frontmatter, or filename if missing
+- `type` — frontmatter `type` field
 - `category` — directory prefix (`concepts`, `entities`, `skills`, `references`, `synthesis`, `projects`, or `journal`)
 - `tags` — array from frontmatter tags field
-- `summary` — frontmatter `summary` field if present
+- `description` — frontmatter `description` field if present
 
 This is your **node list**.
 
-For each page, Grep the body for `\[\[.*?\]\]` to extract all wikilinks:
-- Parse each `[[target]]` or `[[target|display]]` — use the target part only
-- Resolve the target to a node id (normalize: lowercase, spaces→hyphens, strip `.md`)
-- Skip links that point outside the node list (broken links)
-- Each resolved link becomes an edge: `{source: page_id, target: linked_id, relation: "wikilink", confidence: "EXTRACTED"}`
+Run `check.py VAULT --links` (see "Check before you finish" in `llm-wiki`) to list all links between pages. Each row is `source<TAB>line<TAB>target`:
+- Strip `.md` from the source and the target to get node ids
+- Skip rows where either end is not in the node list. A target that ends in `/` is a folder.
+- Without a shell or the script, Grep each body for `](/` and percent-decode the target (`%20` is a space)
+- Each resolved link becomes an edge: `{source: page_id, target: linked_id, relation: "link", confidence: "EXTRACTED"}`
 - If the linking sentence ends with `^[inferred]` or `^[ambiguous]`, override `confidence` accordingly
 
 This is your **edge list**.
@@ -86,9 +87,10 @@ NetworkX node_link format — standard for graph tools and scripts:
     {
       "id": "concepts/transformers",
       "label": "Transformer Architecture",
+      "type": "Concept",
       "category": "concepts",
       "tags": ["ml", "architecture"],
-      "summary": "The attention-based architecture introduced in Attention Is All You Need.",
+      "description": "The attention-based architecture introduced in Attention Is All You Need.",
       "community": 0
     }
   ],
@@ -96,7 +98,7 @@ NetworkX node_link format — standard for graph tools and scripts:
     {
       "source": "concepts/transformers",
       "target": "entities/vaswani",
-      "relation": "wikilink",
+      "relation": "link",
       "confidence": "EXTRACTED"
     }
   ]
@@ -113,6 +115,7 @@ GraphML XML format — loadable in Gephi, yEd, and Cytoscape:
 <?xml version="1.0" encoding="UTF-8"?>
 <graphml xmlns="http://graphml.graphdrawing.org/graphml">
   <key id="label" for="node" attr.name="label" attr.type="string"/>
+  <key id="type" for="node" attr.name="type" attr.type="string"/>
   <key id="category" for="node" attr.name="category" attr.type="string"/>
   <key id="tags" for="node" attr.name="tags" attr.type="string"/>
   <key id="community" for="node" attr.name="community" attr.type="int"/>
@@ -121,19 +124,20 @@ GraphML XML format — loadable in Gephi, yEd, and Cytoscape:
   <graph id="wiki" edgedefault="undirected">
     <node id="concepts/transformers">
       <data key="label">Transformer Architecture</data>
+      <data key="type">Concept</data>
       <data key="category">concepts</data>
       <data key="tags">ml, architecture</data>
       <data key="community">0</data>
     </node>
     <edge source="concepts/transformers" target="entities/vaswani">
-      <data key="relation">wikilink</data>
+      <data key="relation">link</data>
       <data key="confidence">EXTRACTED</data>
     </edge>
   </graph>
 </graphml>
 ```
 
-Write one `<node>` per page and one `<edge>` per wikilink.
+Write one `<node>` per page and one `<edge>` per link.
 
 ---
 
@@ -146,11 +150,11 @@ Neo4j Cypher `MERGE` statements — paste into Neo4j Browser or run with `cypher
 // Load with: cypher-shell -u neo4j -p password < cypher.txt
 
 // Nodes
-MERGE (n:Page {id: "concepts/transformers"}) SET n.label = "Transformer Architecture", n.category = "concepts", n.tags = ["ml","architecture"], n.community = 0;
-MERGE (n:Page {id: "entities/vaswani"}) SET n.label = "Ashish Vaswani", n.category = "entities", n.tags = ["person","ml"], n.community = 0;
+MERGE (n:Page {id: "concepts/transformers"}) SET n.label = "Transformer Architecture", n.type = "Concept", n.category = "concepts", n.tags = ["ml","architecture"], n.community = 0;
+MERGE (n:Page {id: "entities/vaswani"}) SET n.label = "Ashish Vaswani", n.type = "Entity", n.category = "entities", n.tags = ["person","ml"], n.community = 0;
 
 // Relationships
-MATCH (a:Page {id: "concepts/transformers"}), (b:Page {id: "entities/vaswani"}) MERGE (a)-[:WIKILINK {relation: "wikilink", confidence: "EXTRACTED"}]->(b);
+MATCH (a:Page {id: "concepts/transformers"}), (b:Page {id: "entities/vaswani"}) MERGE (a)-[:LINKS_TO {relation: "link", confidence: "EXTRACTED"}]->(b);
 ```
 
 Write one `MERGE` node statement per page, then one `MATCH`/`MERGE` relationship statement per edge.
@@ -169,7 +173,7 @@ Build the HTML file by:
 ```
 - Color by community (cycle through: `#4E79A7`, `#F28E2B`, `#E15759`, `#76B7B2`, `#59A14F`, `#EDC948`, `#B07AA1`, `#FF9DA7`, `#9C755F`, `#BAB0AC`)
 - Size by degree (incoming + outgoing link count): `size = degree * 3 + 8`, capped at 60
-- `title` = tooltip text shown on hover: category, tags, summary (if available)
+- `title` = tooltip text shown on hover: type, category, tags, description (if available)
 
 2. Generating a JSON array of edge objects for vis.js:
 ```js
@@ -227,7 +231,7 @@ network.on('click', ({nodes: sel}) => {
   if (!sel.length) return;
   const n = NODES_DATA.find(x => x.id === sel[0]);
   if (!n) return;
-  document.getElementById('info').innerHTML = `<b>${n.label}</b><br>Category: ${n.category||'—'}<br>Tags: ${n.tags||'—'}<br>${n.summary ? '<br>'+n.summary : ''}`;
+  document.getElementById('info').innerHTML = `<b>${n.label}</b><br>Type: ${n.type||'—'}<br>Category: ${n.category||'—'}<br>Tags: ${n.tags||'—'}<br>${n.description ? '<br>'+n.description : ''}`;
 });
 
 // Build legend
@@ -266,6 +270,6 @@ In filtered mode, append a line showing what was excluded:
 ## Notes
 
 - **Re-running is safe** — all output files are overwritten on each run
-- **Broken wikilinks are skipped** — only edges to pages that exist in the vault are exported
+- **Broken links are skipped** — only edges to pages that exist in the vault are exported
 - **The `wiki-export/` directory should be gitignored** if the vault is version-controlled — these are derived artifacts
 - **`graph.json` is the primary format** — the others are derived from it. If a future tool supports graph queries natively, point it at `graph.json`
