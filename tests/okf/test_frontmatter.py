@@ -117,3 +117,8 @@ def test_a_note_or_comment_after_the_date_is_kept_as_a_comment():
 def test_page_title_of_a_page_with_invalid_yaml():
     assert page_title('title: "Beta"\nsummary: bad: yaml: here\n') == "Beta"
     assert page_title("title: a: b\nsummary: x\n") is None
+
+def test_mixed_line_endings_stay_on_their_lines():
+    original = "---\ntitle: A\n---\none\r\ntwo\nthree\r\n"
+    fm, body = split(original)
+    assert join("type: X\n" + fm, body, original) == "---\ntype: X\ntitle: A\n---\none\r\ntwo\nthree\r\n"

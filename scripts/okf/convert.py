@@ -14,7 +14,7 @@ import json
 import sys
 from pathlib import Path
 
-from okf_config import RESERVED, load_config, live_pages
+from okf_config import RESERVED, VaultError, live_pages, load_config, read_page
 from okf_frontmatter import FmResult, convert_frontmatter, is_malformed, join, split
 from okf_links import PageIndex, convert_links
 from okf_special import convert_index, convert_log
@@ -32,8 +32,7 @@ def convert_vault(vault: Path, *, dry_run: bool = False, only: list[str] | None 
     for rel in live_pages(vault, cfg):
         if only is not None and rel not in only:
             continue
-        with open(vault / rel, encoding="utf-8", newline="") as f:
-            text = f.read()
+        text = read_page(vault, rel)
 
         if rel in RESERVED:
             result = (convert_index if rel == "index.md" else convert_log)(text, index)
@@ -80,7 +79,11 @@ def main(argv: list[str] | None = None) -> int:
     if not args.vault.is_dir():
         print(f"convert.py: {args.vault} is not a directory", file=sys.stderr)
         return 2
-    report = convert_vault(args.vault, dry_run=args.dry_run, only=args.only)
+    try:
+        report = convert_vault(args.vault, dry_run=args.dry_run, only=args.only)
+    except VaultError as exc:
+        print(f"convert.py: {exc}. Nothing was changed.", file=sys.stderr)
+        return 2
     for name, value in report.items():
         print(name, len(value) if isinstance(value, list) else value)
     if args.report:

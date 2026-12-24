@@ -56,3 +56,14 @@ def test_log_keeps_loose_text_and_inner_blank_lines(vault):
 def test_log_rows_carry_the_line_of_the_file(vault):
     r = convert_log("---\ntitle: Wiki Log\n---\n\n# Wiki Log\n\n- [2026-12-19] [[gone]]\n", build(vault)).rows
     assert [(x.kind, x.line) for x in r] == [("unlinked", 7)]
+
+def test_log_star_entries_and_dated_lines_in_a_fence(vault):
+    text = "# Wiki Log\n\n- [2026-01-01] a\n  ```\n- [2020-01-01] sample\n  ```\n* [2026-01-05] b\n"
+    out = convert_log(text, build(vault)).text
+    assert out == ("# Wiki Log\n\n## 2026-01-05\n* [2026-01-05] b\n\n"
+                   "## 2026-01-01\n- [2026-01-01] a\n  ```\n- [2020-01-01] sample\n  ```\n")
+    assert convert_log(out, build(vault)).text == out
+
+def test_an_unclosed_fence_in_the_log_does_not_swallow_later_entries(vault):
+    text = "# Wiki Log\n\n- [2026-01-02] a\n  ```\n  code\n- [2026-01-01] b\n"
+    assert "## 2026-01-01\n- [2026-01-01] b\n" in convert_log(text, build(vault)).text

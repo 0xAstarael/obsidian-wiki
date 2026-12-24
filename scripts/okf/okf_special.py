@@ -10,7 +10,7 @@ import re
 from dataclasses import dataclass, replace
 
 from okf_frontmatter import join, load_mapping, split
-from okf_links import LinkRow, PageIndex, convert_links, find_wikilinks
+from okf_links import LinkRow, PageIndex, code_ranges, convert_links, find_wikilinks
 
 INDEX_ENTRY = re.compile(r"^\* \[[^\]]+\]\([^)\s]+\)( - .*)?$")
 INDEX_FRONTMATTER = """okf_version: "0.3"
@@ -18,7 +18,7 @@ title: Wiki Index
 description: "Yunke's personal knowledge base. Projects, concepts, entities, skills, references, synthesis and the journal."
 """
 LINKED_ITEM = re.compile(r"^[-*] (\[[^\]]+\]\([^)\s]+\))\s*(?:[—–:-](?:\s+|$))?(.*)$")
-LOG_ENTRY = re.compile(r"^- \[(\d{4}-\d{2}-\d{2})([^\]]*)")
+LOG_ENTRY = re.compile(r"^[-*] \[(\d{4}-\d{2}-\d{2})([^\]]*)")
 DAY_HEADING = re.compile(r"^## \d{4}-\d{2}-\d{2}\s*$")
 
 
@@ -67,8 +67,16 @@ def convert_log(text: str, index: PageIndex) -> SpecialResult:
     loose: list[str] = []
     entries: list[tuple[str, str, list[str]]] = []  # (day, full stamp, lines)
     current = loose
+    # A fence that never closes is not trusted, or it would swallow every entry after it.
+    fences = [(start, end) for start, end in code_ranges(body)
+              if end < len(body) or body[start:end].rstrip().endswith(("```", "~~~"))]
+    pos = 0
     for line in body.split("\n"):
-        if m := LOG_ENTRY.match(line):
+        in_code = any(start < pos < end for start, end in fences)
+        pos += len(line) + 1
+        if in_code:
+            current.append(line)
+        elif m := LOG_ENTRY.match(line):
             current = [line]
             entries.append((m[1], m[1] + m[2], current))
         elif line.strip() == "# Wiki Log" or DAY_HEADING.match(line):
