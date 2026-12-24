@@ -282,7 +282,7 @@ Reading the vault is the dominant cost of every read-side skill. Use the cheapes
 | 1–2 sentence preview of a page | Read the `description:` field in its frontmatter | **Cheap** |
 | A specific claim or section inside a page | `Grep -A <n> -B <n> "<term>" <file>` — returns only the matching lines plus context | **Medium** |
 | Whole-page content | `Read <file>` | **Expensive** — last resort |
-| Relationships across pages | `check.py VAULT --links` or `--links-to <page>` (see "Check before you finish"). Without a shell, `Grep "\]\(/"` across the vault, or follow the links from a known page | Case-by-case |
+| Relationships across pages | `check.py VAULT --links` or `--links-to <page>` (see "Check before you finish"). Without a shell or the script, `Grep "\]\(/"` across the vault, or follow the links from a known page | Case-by-case |
 
 **The rule:** escalate only when the cheaper primitive can't answer the question. If you can answer from `description:` fields alone, don't read page bodies. If a grepped section with `-A 10 -B 2` gives you the claim, don't read the whole page. A 500-line page opened to read 15 lines is 485 lines of wasted tokens.
 

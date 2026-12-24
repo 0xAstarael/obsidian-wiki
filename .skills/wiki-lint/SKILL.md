@@ -36,7 +36,7 @@ uv run <plugin root>/scripts/okf/check.py "$OBSIDIAN_VAULT_PATH" --links     # s
 **How to check:**
 - Report every failure line as it is printed. The codes are in `scripts/okf/README.md`.
 - `K001` is a wikilink outside code. In this format `[[wikilinks]]` are not links, so it is a format failure.
-- Without a shell, check pages against the rules in `llm-wiki` by grepping frontmatter blocks, and say in the report that the checker did not run.
+- Without a shell or the script, check pages against the rules in `llm-wiki` by grepping frontmatter blocks, and say in the report that the checker did not run.
 
 **How to fix:**
 - Fix each failure on its page as `llm-wiki` describes. Write links as `[Page title](/folder/page.md)`.

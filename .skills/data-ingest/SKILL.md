@@ -132,12 +132,14 @@ Follow the `wiki-ingest` skill's process for creating/updating pages:
   "ingested_at": "TIMESTAMP",
   "size_bytes": FILE_SIZE,
   "modified_at": FILE_MTIME,
+  "content_hash": "sha256:<64-char-hex>",
   "source_type": "data",  // or "image" for png/jpg/webp/gif sources
   "project": "project-name-or-null",
   "pages_created": ["list/of/pages.md"],
   "pages_updated": ["list/of/pages.md"]
 }
 ```
+`content_hash` is the SHA-256 of the file contents, as in `wiki-ingest`. Always write it, because later runs use it to skip unchanged files.
 
 **`index.md`** — Add a `* [Title](/folder/page.md) - text` line for each new page in its section.
 

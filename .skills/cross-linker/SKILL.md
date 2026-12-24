@@ -48,7 +48,7 @@ This is your "vocabulary" — every entry in this table is a valid link target.
 
 ## Step 2: Scan for Missing Links
 
-List the existing links once, with `check.py VAULT --links` (see "Check before you finish" in `llm-wiki`). Each row is `source<TAB>line<TAB>target`. Without a shell, grep each page for `](/`.
+List the existing links once, with `check.py VAULT --links` (see "Check before you finish" in `llm-wiki`). Each row is `source<TAB>line<TAB>target`. Without a shell or the script, grep each page for `](/`.
 
 For each page in the vault that is not frozen:
 

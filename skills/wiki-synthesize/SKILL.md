@@ -38,7 +38,7 @@ You don't need to be exhaustive — aim for the top 20-30 pairs by co-occurrence
 uv run <plugin root>/scripts/okf/check.py "$OBSIDIAN_VAULT_PATH" --links
 ```
 
-To find the pages that link to both concepts, intersect the sources of the rows for each target. Ignore rows whose source is a special file. Without a shell, Grep the vault for `(/concepts/concept-a.md` instead.
+To find the pages that link to both concepts, intersect the sources of the rows for each target. Ignore rows whose source is a special file. Without a shell or the script, Grep the vault for `(/concepts/concept-a.md` instead.
 
 ## Step 2: Filter Out Already-Synthesized Pairs
 

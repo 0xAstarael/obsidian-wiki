@@ -47,7 +47,7 @@ This is your **node list**.
 Run `check.py VAULT --links` (see "Check before you finish" in `llm-wiki`) to list all links between pages. Each row is `source<TAB>line<TAB>target`:
 - Strip `.md` from the source and the target to get node ids
 - Skip rows where either end is not in the node list. A target that ends in `/` is a folder.
-- Without a shell, Grep each body for `](/` and percent-decode the target (`%20` is a space)
+- Without a shell or the script, Grep each body for `](/` and percent-decode the target (`%20` is a space)
 - Each resolved link becomes an edge: `{source: page_id, target: linked_id, relation: "link", confidence: "EXTRACTED"}`
 - If the linking sentence ends with `^[inferred]` or `^[ambiguous]`, override `confidence` accordingly
 
