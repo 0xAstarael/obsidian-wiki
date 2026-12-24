@@ -77,7 +77,7 @@ def test_skills_copy_is_identical():
 
 @pytest.mark.parametrize("name", ["plugin.json", "marketplace.json"])
 def test_version(name):
-    assert '"version": "0.2.0"' in (ROOT / ".claude-plugin" / name).read_text()
+    assert '"version": "0.2.1"' in (ROOT / ".claude-plugin" / name).read_text()
 
 
 @pytest.mark.parametrize("skill", WRITERS)
